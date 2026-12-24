@@ -32,6 +32,8 @@ struct AddressField: NSViewRepresentable {
         let c = context.coordinator
         let tabChanged = c.parent.tabID != tabID
         c.parent = self
+        // Profil rengine göre yazı rengi de açık/koyu olsun.
+        f.appearance = NSAppearance(named: context.environment.colorScheme == .dark ? .darkAqua : .aqua)
         // Kullanıcı yazarken sayfa olayları metni ezmesin; sekme değiştiyse yenile.
         if (tabChanged || f.currentEditor() == nil), f.stringValue != text {
             f.stringValue = text

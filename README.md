@@ -10,13 +10,15 @@ macOS için kişisel, hafif tarayıcı. Swift + SwiftUI + sistemdeki WebKit; har
 
 Xcode'da açmak için `Package.swift` dosyasını aç.
 
-- **Veriler:** `~/Library/Application Support/WoxBrowser` (`oturum.json`, `yer-isaretleri.json`)
-- **Uyutma süresi** (varsayılan 15 dakika): `defaults write local.woxbrowser sleepMinutes 30`, sonra uygulamayı yeniden aç
-- **Deneme verisiyle açma:** `open dist/WoxBrowser.app --args -dataDir /bir/klasör -sleepMinutes 1`
+- **Veriler:** `~/Library/Application Support/WoxBrowser` (`ayarlar.json`, `profiller.json`, her profil için `profiller/<kimlik>/`)
+- **Site verileri:** her profilin ayrı bir WebKit deposu var (`~/Library/WebKit/local.woxbrowser`)
+- **Deneme verisiyle açma:** `open dist/WoxBrowser.app --args -dataDir /bir/klasör`
 
 | Dosya | Görevi |
 |---|---|
 | `Browser.swift` | Sekme listesi, oturum, uyutma zamanlayıcısı |
+| `Profiles.swift` | Profiller, pencereleri ve ayrı depoları |
+| `AppSettings.swift`, `SettingsView.swift` | Ayarlar ve ayarlar penceresi |
 | `Tab.swift` | Tek sekme: yükleme, uyutma kararı |
 | `TabDelegate.swift` | WebKit olayları, yeni pencere, sayfa uyarıları |
 | `PageWatch.swift` | Doldurulmuş formları izleyen betik |

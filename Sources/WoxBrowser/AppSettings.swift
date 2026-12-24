@@ -1,0 +1,97 @@
+import AppKit
+import Observation
+
+enum SearchEngine: String, Codable, CaseIterable, Identifiable {
+    case google, duckduckgo, bing, yandex
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .google: "Google"
+        case .duckduckgo: "DuckDuckGo"
+        case .bing: "Bing"
+        case .yandex: "Yandex"
+        }
+    }
+
+    /// Aranan metin sonuna eklenir.
+    var prefix: String {
+        switch self {
+        case .google: "https://www.google.com/search?q="
+        case .duckduckgo: "https://duckduckgo.com/?q="
+        case .bing: "https://www.bing.com/search?q="
+        case .yandex: "https://yandex.com.tr/search/?text="
+        }
+    }
+}
+
+struct Preferences: Codable, Equatable {
+    enum Launch: String, Codable { case restore, newTab }
+    enum NewTab: String, Codable { case start, blank, custom }
+    enum Theme: String, Codable { case system, light, dark }
+    enum BarStyle: String, Codable { case both, icon, text }
+
+    var launch = Launch.restore
+    var newTab = NewTab.start
+    var customPage = ""
+    var searchEngine = SearchEngine.google
+    var theme = Theme.system
+    var showsBookmarkBar = true
+    var barStyle = BarStyle.both
+    var sleepEnabled = true
+    var sleepMinutes = 15.0
+
+    init() {}
+
+    /// Eksik veya tanınmayan alan varsayılana döner; yeni sürümde eski ayarlar kaybolmaz.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            (try? c.decodeIfPresent(T.self, forKey: key)) ?? fallback
+        }
+        launch = read(.launch, launch)
+        newTab = read(.newTab, newTab)
+        customPage = read(.customPage, customPage)
+        searchEngine = read(.searchEngine, searchEngine)
+        theme = read(.theme, theme)
+        showsBookmarkBar = read(.showsBookmarkBar, showsBookmarkBar)
+        barStyle = read(.barStyle, barStyle)
+        sleepEnabled = read(.sleepEnabled, sleepEnabled)
+        sleepMinutes = max(0.05, read(.sleepMinutes, sleepMinutes))
+    }
+
+    /// Yeni sekmede açılacak adres; yoksa yerleşik sayfa gösterilir.
+    var newTabURL: URL? { newTab == .custom ? AddressParser.url(for: customPage, engine: searchEngine) : nil }
+}
+
+/// Bütün profillerin paylaştığı ayarlar. Her değişiklik hemen diske yazılır.
+@Observable
+final class AppSettings {
+    var values: Preferences {
+        didSet {
+            guard values != oldValue else { return }
+            do { try file?.save(values) } catch { NSLog("Ayarlar kaydedilemedi: \(error)") }
+        }
+    }
+    @ObservationIgnored private let file: JSONFile<Preferences>?
+
+    init(file: JSONFile<Preferences>? = nil) {
+        self.file = file
+        if let saved = file?.load() {
+            values = saved
+        } else {
+            values = Preferences()
+            // Önceki sürümde süre `defaults` ile veriliyordu.
+            let old = UserDefaults.standard.double(forKey: "sleepMinutes")
+            if file != nil, old > 0 { values.sleepMinutes = old }
+        }
+    }
+
+    var appearance: NSAppearance? {
+        switch values.theme {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}

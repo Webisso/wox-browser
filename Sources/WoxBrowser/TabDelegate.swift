@@ -17,6 +17,8 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
         tab?.pageReplaced()
     }
 
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { tab?.pageFinished() }
+
     func formEdited(in frame: WKFrameInfo) { tab?.formEdited(in: frame) }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

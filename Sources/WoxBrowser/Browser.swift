@@ -2,7 +2,7 @@ import AppKit
 import Observation
 import WebKit
 
-/// Pencerenin durumu: sekmeler ve hangisinin seçili olduğu.
+/// Bir profilin penceresinin durumu: sekmeler ve hangisinin seçili olduğu.
 @Observable
 final class Browser {
     private(set) var tabs: [Tab] = []
@@ -13,17 +13,26 @@ final class Browser {
     private(set) var addressFocusRequest = 0
 
     let bookmarks: BookmarkStore
+    let favicons: FaviconStore
+    let settings: AppSettings
+    @ObservationIgnored let configuration: WKWebViewConfiguration
     @ObservationIgnored private let sessionFile: JSONFile<Session>?
+    @ObservationIgnored private var isShutDown = false
     @ObservationIgnored private var sleepTimer: Task<Void, Never>?
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
 
     /// `sessionFile` verilmezse hiçbir şey diske yazılmaz (testler için).
-    init(sessionFile: JSONFile<Session>? = nil, bookmarks: BookmarkStore = BookmarkStore()) {
+    init(sessionFile: JSONFile<Session>? = nil, bookmarks: BookmarkStore = BookmarkStore(),
+         favicons: FaviconStore = FaviconStore(), settings: AppSettings = AppSettings(),
+         configuration: WKWebViewConfiguration = WebEngine.makeConfiguration(store: .nonPersistent())) {
         self.bookmarks = bookmarks
+        self.favicons = favicons
+        self.settings = settings
+        self.configuration = configuration
         self.sessionFile = sessionFile
-        let saved = sessionFile?.load()
+        let saved = settings.values.launch == .restore ? sessionFile?.load() : nil
         var restored = saved?.tabs.map { Tab(url: $0.url, title: $0.title) } ?? []
-        if restored.isEmpty { restored = [Tab()] }
+        if restored.isEmpty { restored = [Tab(url: settings.values.newTabURL)] }
         let index = min(max(saved?.activeIndex ?? 0, 0), restored.count - 1)
         activeID = restored[index].id
         tabs = restored
@@ -43,7 +52,7 @@ final class Browser {
 
     /// Art arda gelen değişiklikleri birleştirip bir saniye sonra yazar.
     func sessionChanged() {
-        guard sessionFile != nil, pendingSave == nil else { return }
+        guard sessionFile != nil, !isShutDown, pendingSave == nil else { return }
         pendingSave = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
             self?.saveSession()
@@ -64,7 +73,12 @@ final class Browser {
     func newTab(url: URL? = nil, select selected: Bool = true) -> Tab {
         let tab = Tab()
         insert(tab, select: selected)
-        if let url { tab.load(url) } else if selected { focusAddress() }
+        if let url {
+            tab.load(url)
+        } else {
+            if let home = settings.values.newTabURL { tab.load(home) }
+            if selected { focusAddress() }
+        }
         return tab
     }
 
@@ -116,19 +130,15 @@ final class Browser {
 
     // MARK: Sekme uyutma
 
-    /// Bu süre boyunca kullanılmayan sekme uyur. `-sleepMinutes 5` ile değiştirilebilir.
-    static var sleepAfter: TimeInterval {
-        let minutes = UserDefaults.standard.double(forKey: "sleepMinutes")
-        return (minutes > 0 ? minutes : 15) * 60
-    }
-
     func startSleepTimer() {
         sleepTimer?.cancel()
-        let limit = Self.sleepAfter
         sleepTimer = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(min(30, limit / 2)))
-                self?.sleepIdleTabs(after: limit)
+                // Ayar her turda yeniden okunur; değişiklik hemen geçerli olur.
+                guard let limit = self.map({ $0.settings.values.sleepMinutes * 60 }) else { return }
+                try? await Task.sleep(for: .seconds(min(15, limit / 2)))
+                guard let self, !Task.isCancelled else { return }
+                if self.settings.values.sleepEnabled { self.sleepIdleTabs(after: self.settings.values.sleepMinutes * 60) }
             }
         }
     }
@@ -139,6 +149,19 @@ final class Browser {
             // Her sekme ayrı kontrol edilir; takılan bir sayfa ötekileri bekletmez.
             Task { await tab.sleepIfIdle() }
         }
+    }
+
+    /// Pencere kapanırken sayfaları ve zamanlayıcıları bırakır.
+    func shutDown(saving: Bool) {
+        sleepTimer?.cancel()
+        if saving { saveSession() } else { pendingSave?.cancel() }
+        isShutDown = true
+        for tab in tabs { tab.discardWebView() }
+    }
+
+    /// Kapatılacak bir şey kalmadı mı? (Tek ve boş/başlangıç sekmesi.)
+    var isOnlyFreshTab: Bool {
+        tabs.count == 1 && (active.url == nil || active.url == settings.values.newTabURL)
     }
 
     // MARK: Yer işaretleri
@@ -162,7 +185,7 @@ final class Browser {
     func focusAddress() { addressFocusRequest += 1 }
 
     func open(address text: String) {
-        guard let url = AddressParser.url(for: text) else { return }
+        guard let url = AddressParser.url(for: text, engine: settings.values.searchEngine) else { return }
         active.load(url)
     }
 

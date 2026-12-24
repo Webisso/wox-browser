@@ -1,9 +1,10 @@
 import WebKit
 
-/// Bütün sekmelerin paylaştığı WebKit ayarları.
+/// Bir profilin sekmelerinin paylaştığı WebKit ayarları.
 enum WebEngine {
-    static let configuration: WKWebViewConfiguration = {
+    static func makeConfiguration(store: WKWebsiteDataStore) -> WKWebViewConfiguration {
         let c = WKWebViewConfiguration()
+        c.websiteDataStore = store
         // Bu ek olmadan bazı siteler (ör. Google) tarayıcıyı tanımayıp eski sayfa gösteriyor.
         c.applicationNameForUserAgent = "Version/26.0 Safari/605.1.15"
         c.preferences.isElementFullscreenEnabled = true
@@ -11,9 +12,9 @@ enum WebEngine {
         c.preferences.javaScriptCanOpenWindowsAutomatically = false
         PageWatch.install(on: c.userContentController)
         return c
-    }()
+    }
 
-    static func makeWebView(configuration: WKWebViewConfiguration = configuration) -> WKWebView {
+    static func makeWebView(configuration: WKWebViewConfiguration) -> WKWebView {
         let w = WKWebView(frame: .zero, configuration: configuration)
         w.allowsBackForwardNavigationGestures = true
         w.allowsMagnification = true

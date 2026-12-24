@@ -1,0 +1,232 @@
+import SwiftUI
+
+enum SettingsPage: String, CaseIterable, Identifiable {
+    case general = "Genel", appearance = "Görünüm", tabs = "Sekmeler", bookmarks = "Yer İşaretleri", profiles = "Profiller"
+    var id: Self { self }
+
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .appearance: "paintbrush"
+        case .tabs: "square.on.square"
+        case .bookmarks: "star"
+        case .profiles: "person.2"
+        }
+    }
+}
+
+struct SettingsView: View {
+    @State var page: SettingsPage
+    @Environment(ProfileManager.self) private var manager
+
+    var body: some View {
+        NavigationSplitView {
+            List(SettingsPage.allCases, selection: Binding(get: { page }, set: { page = $0 ?? page })) { p in
+                Label(p.rawValue, systemImage: p.symbol).tag(p)
+            }
+            .navigationSplitViewColumnWidth(180)
+        } detail: {
+            @Bindable var settings = manager.settings
+            Group {
+                switch page {
+                case .general: GeneralSettings(settings: settings)
+                case .appearance: AppearanceSettings(settings: settings)
+                case .tabs: TabSettings(settings: settings)
+                case .bookmarks: BookmarkSettings()
+                case .profiles: ProfileSettings()
+                }
+            }
+            .formStyle(.grouped)
+        }
+    }
+}
+
+private struct GeneralSettings: View {
+    @Bindable var settings: AppSettings
+
+    var body: some View {
+        Form {
+            Section("Açılış") {
+                Picker("Uygulama açılınca", selection: $settings.values.launch) {
+                    Text("Kaldığım sekmeler gelsin").tag(Preferences.Launch.restore)
+                    Text("Yeni sekme açılsın").tag(Preferences.Launch.newTab)
+                }
+            }
+            Section("Yeni sekme") {
+                Picker("Yeni sekmede göster", selection: $settings.values.newTab) {
+                    Text("Başlangıç sayfası").tag(Preferences.NewTab.start)
+                    Text("Boş sayfa").tag(Preferences.NewTab.blank)
+                    Text("Belirli bir adres").tag(Preferences.NewTab.custom)
+                }
+                if settings.values.newTab == .custom {
+                    TextField("Adres", text: $settings.values.customPage, prompt: Text("ornek.com"))
+                }
+            }
+            Section("Arama") {
+                Picker("Arama motoru", selection: $settings.values.searchEngine) {
+                    ForEach(SearchEngine.allCases) { Text($0.name).tag($0) }
+                }
+            }
+        }
+    }
+}
+
+private struct AppearanceSettings: View {
+    @Bindable var settings: AppSettings
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Tema", selection: $settings.values.theme) {
+                    Text("Sistem").tag(Preferences.Theme.system)
+                    Text("Açık").tag(Preferences.Theme.light)
+                    Text("Koyu").tag(Preferences.Theme.dark)
+                }
+                .pickerStyle(.segmented)
+            }
+            Section("Yer işareti çubuğu") {
+                Toggle("Çubuğu göster", isOn: $settings.values.showsBookmarkBar)
+                BarStylePicker(settings: settings).disabled(!settings.values.showsBookmarkBar)
+            }
+        }
+    }
+}
+
+private struct TabSettings: View {
+    @Bindable var settings: AppSettings
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Kullanılmayan sekmeleri uyut", isOn: $settings.values.sleepEnabled)
+                Picker("Uyutma süresi", selection: $settings.values.sleepMinutes) {
+                    let options: [Double] = [5, 15, 30, 60, 120]
+                    ForEach(options, id: \.self) { Text("\(Int($0)) dakika").tag($0) }
+                    if !options.contains(settings.values.sleepMinutes) {
+                        Text("\(settings.values.sleepMinutes.formatted()) dakika").tag(settings.values.sleepMinutes)
+                    }
+                }
+                .disabled(!settings.values.sleepEnabled)
+            } footer: {
+                Text("Uyuyan sekme bellekten çıkar ve tıklanınca yeniden yüklenir. Ses çalan veya doldurulmuş formu olan sekmeler uyutulmaz.")
+            }
+        }
+    }
+}
+
+/// İç içe klasörler dahil bütün yer işaretlerini düzenler.
+private struct BookmarkSettings: View {
+    @Environment(ProfileManager.self) private var manager
+    @State private var renaming: Bookmark?
+    @State private var deleting: Bookmark?
+    @State private var name = ""
+
+    var body: some View {
+        if let browser = manager.current {
+            let store = browser.bookmarks
+            VStack(spacing: 0) {
+                List(store.items, children: \.children) { b in row(b, store) }
+                    .overlay {
+                        if store.items.isEmpty { ContentUnavailableView("Yer işareti yok", systemImage: "star") }
+                    }
+                Divider()
+                HStack {
+                    Text("Profil: \(manager.currentID.flatMap(manager.profile)?.name ?? "")").foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Yeni Klasör") { store.add(.folder("Yeni Klasör")) }
+                    Button("İçe Aktar…") { BookmarkImporter.run(into: browser) }
+                }
+                .padding(12)
+            }
+            .environment(browser)
+            .alert("Yeniden Adlandır", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { b in
+                TextField("Ad", text: $name)
+                Button("Tamam") {
+                    let n = name.trimmingCharacters(in: .whitespaces)
+                    if !n.isEmpty { store.rename(b.id, to: n) }
+                }
+                Button("Vazgeç", role: .cancel) {}
+            }
+            .confirmationDialog("“\(deleting?.title ?? "")” silinsin mi?",
+                                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { b in
+                Button("Sil", role: .destructive) { store.remove(b.id) }
+                Button("Vazgeç", role: .cancel) {}
+            } message: { b in
+                if b.isFolder { Text("İçindeki \(b.linkCount) yer işareti de silinecek.") }
+            }
+        }
+    }
+
+    private func row(_ b: Bookmark, _ store: BookmarkStore) -> some View {
+        HStack(spacing: 8) {
+            if b.isFolder {
+                Image(systemName: "folder.fill")
+                    .foregroundStyle(b.color.map { AnyShapeStyle($0.color) } ?? AnyShapeStyle(.secondary)).frame(width: 18)
+            } else {
+                SiteIcon(url: b.url, title: b.title)
+            }
+            Text(b.title).lineLimit(1)
+            Spacer()
+            Menu {
+                if b.isFolder { FolderColorMenu(folder: b, store: store) }
+                Button("Yeniden Adlandır…") { name = b.title; renaming = b }
+                Button("Sil…", role: .destructive) { deleting = b }
+            } label: { Image(systemName: "ellipsis.circle") }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                .accessibilityLabel("\(b.title) seçenekleri")
+        }
+    }
+}
+
+private struct ProfileSettings: View {
+    @Environment(ProfileManager.self) private var manager
+    @State private var deleting: Profile?
+
+    var body: some View {
+        Form {
+            ForEach(manager.profiles) { p in
+                Section {
+                    TextField("Ad", text: Binding(get: { p.name }, set: { var n = p; n.name = $0; manager.update(n) }))
+                    LabeledContent("Arka plan rengi") { swatches(p) }
+                    HStack {
+                        Button("Pencereyi Aç") { manager.openWindow(p.id) }
+                        Spacer()
+                        Button("Profili Sil…", role: .destructive) { deleting = p }.disabled(manager.profiles.count == 1)
+                    }
+                }
+            }
+            Section {
+                Button("Yeni Profil…") { manager.askForNewProfile() }
+            } footer: {
+                Text("Her profilin çerezleri, oturumları, site verileri, sekmeleri ve yer işaretleri ayrıdır.")
+            }
+        }
+        .confirmationDialog("“\(deleting?.name ?? "")” profili silinsin mi?",
+                            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { p in
+            Button("Profili Sil", role: .destructive) { Task { await manager.delete(p.id) } }
+            Button("Vazgeç", role: .cancel) {}
+        } message: { _ in
+            Text("Sitelerdeki oturumları ve site verileri kalıcı olarak silinir. Sekmeleri ve yer işaretleri Çöp Sepeti'ne taşınır.")
+        }
+    }
+
+    private func swatches(_ p: Profile) -> some View {
+        func set(_ hex: String?) { var n = p; n.colorHex = hex; manager.update(n) }
+        return HStack(spacing: 6) {
+            Button { set(nil) } label: {
+                Image(systemName: "circle.slash").font(.system(size: 18)).foregroundStyle(.secondary)
+            }
+            .help("Renksiz").accessibilityLabel("Renksiz")
+            ForEach(Profile.palette, id: \.self) { hex in
+                Button { set(hex) } label: {
+                    Circle().fill(Color(hex: hex)!).frame(width: 20, height: 20)
+                        .overlay { Circle().strokeBorder(.primary.opacity(p.colorHex == hex ? 1 : 0.2), lineWidth: p.colorHex == hex ? 2 : 1) }
+                }
+                .accessibilityLabel("Renk \(hex)")
+            }
+            ColorPicker("Başka renk", selection: Binding(get: { p.color ?? .gray }, set: { set($0.hex) }), supportsOpacity: false)
+                .labelsHidden().help("Başka renk")
+        }
+        .buttonStyle(.plain)
+    }
+}

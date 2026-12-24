@@ -1,25 +1,25 @@
 import Foundation
 
-/// Adres çubuğuna yazılanı ya bir adrese ya da Google aramasına çevirir.
+/// Adres çubuğuna yazılanı ya bir adrese ya da aramaya çevirir.
 enum AddressParser {
-    static func url(for input: String) -> URL? {
+    static func url(for input: String, engine: SearchEngine = .google) -> URL? {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
 
         let lower = text.lowercased()
         if ["http://", "https://", "file://", "about:"].contains(where: lower.hasPrefix) {
-            return URL(string: text) ?? searchURL(for: text)
+            return URL(string: text) ?? searchURL(for: text, engine: engine)
         }
         if let url = bareAddress(text) { return url }
-        return searchURL(for: text)
+        return searchURL(for: text, engine: engine)
     }
 
-    static func searchURL(for query: String) -> URL? {
+    static func searchURL(for query: String, engine: SearchEngine) -> URL? {
         // "+" ve "&" aramada anlam değiştirir; bu yüzden harf ve rakam dışını kodluyoruz.
         let safe = CharacterSet.alphanumerics.intersection(CharacterSet(charactersIn: "\u{0}"..."\u{7F}"))
             .union(CharacterSet(charactersIn: "-._~"))
         guard let q = query.addingPercentEncoding(withAllowedCharacters: safe) else { return nil }
-        return URL(string: "https://www.google.com/search?q=\(q)")
+        return URL(string: engine.prefix + q)
     }
 
     /// "ornek.com/yol", "localhost:3000", "192.168.1.1" gibi şemasız adresler.

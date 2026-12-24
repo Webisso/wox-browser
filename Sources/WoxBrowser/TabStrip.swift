@@ -82,18 +82,27 @@ private struct TabItem: View {
     @State private var hovering = false
 
     var body: some View {
-        let sleeping = tab.webView == nil && tab.url != nil
         ZStack {
             RoundedRectangle(cornerRadius: 8)
                 .fill(.quaternary.opacity(isActive ? 1 : hovering ? 0.5 : 0))
             HStack(spacing: 6) {
-                if tab.isLoading { ProgressView().controlSize(.mini) }
+                if tab.isSleeping {
+                    Image(systemName: "zzz")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.tint)
+                        .frame(width: 16)
+                        .accessibilityLabel("Uykuda")
+                } else if tab.isLoading {
+                    ProgressView().controlSize(.mini).frame(width: 16)
+                } else if tab.url != nil {
+                    SiteIcon(url: tab.url, title: tab.displayTitle, size: 15)
+                }
                 Text(tab.displayTitle).font(.system(size: 12)).lineLimit(1).truncationMode(.tail)
+                    .opacity(tab.isSleeping ? 0.6 : 1)
                 Spacer(minLength: 0)
             }
             .padding(.leading, 10)
             .padding(.trailing, showsClose ? 24 : 8)
-            .opacity(sleeping ? 0.5 : 1)
 
             TabMouseArea(onPress: onPress, onDrag: onDrag, onRelease: onRelease, onMiddleClick: onClose)
 

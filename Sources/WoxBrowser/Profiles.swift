@@ -1,0 +1,249 @@
+import AppKit
+import Observation
+import SwiftUI
+import WebKit
+
+struct Profile: Codable, Identifiable, Equatable {
+    /// İlk profil WebKit'in varsayılan deposunu kullanır; önceki sürümde açılan oturumlar korunur.
+    static let firstID = UUID(uuidString: "00000000-0000-4000-8000-000000000001")!
+    static let palette = ["#1E3A5F", "#3B2A5C", "#5C2A3E", "#1F4D3F", "#5A3A1C", "#BFD9F2", "#D9CCF0", "#F5CEDA", "#C9E8D5", "#F5DEB8"]
+
+    var id = UUID()
+    var name: String
+    /// Pencerenin arka plan rengi; nil ise sistem rengi.
+    var colorHex: String?
+
+    var color: Color? { colorHex.flatMap(Color.init(hex:)) }
+}
+
+/// Profiller ve pencereleri. Her profil ayrı bir WebKit deposu (çerez, oturum, önbellek, site verisi)
+/// ve ayrı bir klasör (sekmeler, yer işaretleri, ikonlar) kullanır.
+@Observable
+final class ProfileManager: NSObject, NSWindowDelegate {
+    private struct Saved: Codable {
+        var profiles: [Profile]
+        var open: [Profile.ID]
+        /// Silinmiş ama deposu henüz kaldırılamamış profiller.
+        var toRemove: [Profile.ID]?
+    }
+
+    private(set) var profiles: [Profile] = []
+    private(set) var currentID: Profile.ID?
+    private var browsers: [Profile.ID: Browser] = [:]
+    let settings: AppSettings
+
+    @ObservationIgnored private var openIDs: [Profile.ID] = []
+    @ObservationIgnored private(set) var toRemove: [Profile.ID] = []
+    @ObservationIgnored private var windows: [Profile.ID: NSWindow] = [:]
+    @ObservationIgnored private let root: URL
+    @ObservationIgnored private let file: JSONFile<Saved>
+    @ObservationIgnored private var settingsWindow: NSWindow?
+
+    init(root: URL) {
+        self.root = root
+        settings = AppSettings(file: JSONFile(url: root.appending(path: "ayarlar.json")))
+        file = JSONFile(url: root.appending(path: "profiller.json"))
+        super.init()
+        if let saved = file.load(), !saved.profiles.isEmpty {
+            profiles = saved.profiles
+            toRemove = saved.toRemove ?? []
+            openIDs = saved.open.filter { id in saved.profiles.contains { $0.id == id } }
+        } else {
+            profiles = recoverProfiles()
+            save()
+        }
+    }
+
+    /// Profil listesi yoksa: önceki sürümün dosyalarını ilk profile taşır, sahipsiz profil klasörlerini geri alır.
+    private func recoverProfiles() -> [Profile] {
+        let fm = FileManager.default
+        let first = folder(Profile.firstID)
+        for name in ["oturum.json", "yer-isaretleri.json"] {
+            let old = root.appending(path: name), new = first.appending(path: name)
+            guard fm.fileExists(atPath: old.path), !fm.fileExists(atPath: new.path) else { continue }
+            try? fm.createDirectory(at: first, withIntermediateDirectories: true)
+            try? fm.moveItem(at: old, to: new)
+        }
+        let names = (try? fm.contentsOfDirectory(atPath: root.appending(path: "profiller").path)) ?? []
+        let others = names.compactMap(UUID.init(uuidString:)).filter { $0 != Profile.firstID }
+        return [Profile(id: Profile.firstID, name: "Kişisel")]
+            + others.enumerated().map { Profile(id: $1, name: "Kurtarılan \($0 + 1)") }
+    }
+
+    private func folder(_ id: Profile.ID) -> URL { root.appending(path: "profiller/\(id.uuidString)") }
+
+    private func save() {
+        do { try file.save(Saved(profiles: profiles, open: openIDs, toRemove: toRemove)) } catch { NSLog("Profiller kaydedilemedi: \(error)") }
+    }
+
+    func profile(_ id: Profile.ID) -> Profile? { profiles.first { $0.id == id } }
+
+    // MARK: Tarayıcı durumu
+
+    var current: Browser? { currentID.flatMap { browsers[$0] } }
+
+    func browser(for id: Profile.ID) -> Browser {
+        if let b = browsers[id] { return b }
+        let dir = folder(id)
+        let store = id == Profile.firstID ? WKWebsiteDataStore.default() : WKWebsiteDataStore(forIdentifier: id)
+        let b = Browser(
+            sessionFile: JSONFile(url: dir.appending(path: "oturum.json")),
+            bookmarks: BookmarkStore(file: JSONFile(url: dir.appending(path: "yer-isaretleri.json"))),
+            favicons: FaviconStore(folder: dir.appending(path: "ikonlar")),
+            settings: settings,
+            configuration: WebEngine.makeConfiguration(store: store)
+        )
+        browsers[id] = b
+        return b
+    }
+
+    func saveSessions() { browsers.values.forEach { $0.saveSession() } }
+
+    // MARK: Düzenleme
+
+    @discardableResult
+    func add(name: String, colorHex: String? = nil) -> Profile {
+        let unused = Profile.palette.first { hex in !profiles.contains { $0.colorHex == hex } }
+        let p = Profile(name: name, colorHex: colorHex ?? unused ?? Profile.palette[0])
+        profiles.append(p)
+        save()
+        return p
+    }
+
+    func update(_ profile: Profile) {
+        guard let i = profiles.firstIndex(where: { $0.id == profile.id }), profiles[i] != profile else { return }
+        profiles[i] = profile
+        save()
+    }
+
+    /// Profili bütün site verisiyle siler. Klasörü (yer işaretleri dahil) Çöp Sepeti'ne gider.
+    func delete(_ id: Profile.ID) async {
+        guard profiles.count > 1, profiles.contains(where: { $0.id == id }) else { return }
+        profiles.removeAll { $0.id == id }
+        openIDs.removeAll { $0 == id }
+        if windows.isEmpty == false, windows.count == 1, windows[id] != nil { openWindow(profiles[0].id) }
+        browsers[id]?.shutDown(saving: false)
+        browsers[id] = nil
+        windows[id]?.close()
+        save()
+        let dir = folder(id)
+        if FileManager.default.fileExists(atPath: dir.path) {
+            try? FileManager.default.trashItem(at: dir, resultingItemURL: nil)
+        }
+
+        // İçerik hemen silinir; bu, depo kullanımdayken de çalışır.
+        let store = id == Profile.firstID ? WKWebsiteDataStore.default() : WKWebsiteDataStore(forIdentifier: id)
+        await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+        if id != Profile.firstID {
+            toRemove.append(id)
+            save()
+        }
+    }
+
+    /// Silinmiş profillerin boş depolarını kaldırır. WebKit, depo kullanımdayken izin vermediği için
+    /// açılışta, hiçbir sayfa yüklenmeden çağrılır.
+    func removeLeftoverStores() async {
+        for id in toRemove where (try? await WKWebsiteDataStore.remove(forIdentifier: id)) != nil {
+            toRemove.removeAll { $0 == id }
+        }
+        save()
+    }
+
+    // MARK: Pencereler
+
+    /// Son kapanışta açık olan profilleri geri açar.
+    func openInitialWindows() {
+        let ids = openIDs.isEmpty ? [profiles[0].id] : openIDs
+        ids.forEach(openWindow)
+    }
+
+    func openWindow(_ id: Profile.ID) {
+        guard profile(id) != nil else { return }
+        if let w = windows[id] { return w.makeKeyAndOrderFront(nil) }
+
+        let browser = browser(for: id)
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
+                         styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                         backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        w.titlebarAppearsTransparent = true
+        w.titleVisibility = .hidden
+        w.tabbingMode = .disallowed
+        w.isRestorable = false          // sekmeleri kendimiz geri getiriyoruz
+        w.collectionBehavior.insert(.fullScreenPrimary)
+        w.contentMinSize = NSSize(width: 520, height: 360)
+        w.delegate = self
+        let host = NSHostingView(rootView: ContentView(profileID: id, onTitle: { [weak w] in w?.title = $0 })
+            .environment(browser).environment(self))
+        host.sizingOptions = []
+        w.contentView = host
+        w.center()
+        if let other = windows.values.first { w.setFrameTopLeftPoint(NSPoint(x: other.frame.minX + 30, y: other.frame.maxY - 30)) }
+        w.setFrameAutosaveName("profil-\(id.uuidString)")
+
+        windows[id] = w
+        if !openIDs.contains(id) { openIDs.append(id) }
+        save()
+        currentID = id
+        w.makeKeyAndOrderFront(nil)
+        browser.startSleepTimer()
+    }
+
+    private func id(of window: Any?) -> Profile.ID? {
+        windows.first { $0.value === window as? NSWindow }?.key
+    }
+
+    func isBrowserWindow(_ window: NSWindow) -> Bool { id(of: window) != nil }
+
+    func closeCurrentWindow() { currentID.flatMap { windows[$0] }?.performClose(nil) }
+
+    func windowDidBecomeKey(_ n: Notification) {
+        if let id = id(of: n.object) { currentID = id }
+    }
+
+    func windowWillClose(_ n: Notification) {
+        guard let id = id(of: n.object) else { return }
+        windows[id] = nil
+        // Son pencere kapanınca uygulama da kapanır; o profil açılışta geri gelsin.
+        if !windows.isEmpty { openIDs.removeAll { $0 == id } }
+        save()
+        browsers[id]?.shutDown(saving: true)
+        browsers[id] = nil
+        if currentID == id { currentID = windows.keys.first }
+    }
+
+    // MARK: Ayarlar penceresi
+
+    func showSettings(_ page: SettingsPage? = nil) {
+        if settingsWindow == nil {
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 520),
+                             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                             backing: .buffered, defer: false)
+            w.title = "Ayarlar"
+            w.isReleasedWhenClosed = false
+            w.isRestorable = false
+            w.contentMinSize = NSSize(width: 640, height: 420)
+            w.center()
+            settingsWindow = w
+        }
+        if page != nil || settingsWindow?.isVisible != true {
+            settingsWindow?.contentView = NSHostingView(rootView: SettingsView(page: page ?? .general).environment(self))
+        }
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func askForNewProfile() {
+        let a = NSAlert()
+        a.messageText = "Yeni Profil"
+        a.informativeText = "Kendi oturumları, sekmeleri ve yer işaretleri olur. Rengini Ayarlar'dan değiştirebilirsin."
+        a.addButton(withTitle: "Oluştur")
+        a.addButton(withTitle: "Vazgeç")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        field.placeholderString = "Örn. İş"
+        a.accessoryView = field
+        a.window.initialFirstResponder = field
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let name = field.stringValue.trimmingCharacters(in: .whitespaces)
+        openWindow(add(name: name.isEmpty ? "Profil \(profiles.count + 1)" : name).id)
+    }
+}

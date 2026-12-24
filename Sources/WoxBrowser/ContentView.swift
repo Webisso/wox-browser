@@ -1,19 +1,29 @@
 import SwiftUI
 
 struct ContentView: View {
+    let profileID: Profile.ID
+    /// Pencerenin (Pencere menüsünde görünen) adını günceller.
+    var onTitle: (String) -> Void = { _ in }
     @Environment(Browser.self) private var browser
+    @Environment(ProfileManager.self) private var manager
+    @Environment(\.colorScheme) private var systemScheme
 
     var body: some View {
-        @Bindable var browser = browser
+        let color = manager.profile(profileID)?.color
         VStack(spacing: 0) {
-            TabStrip()
-            Toolbar()
-            BookmarkBar()
-            Divider()
+            VStack(spacing: 0) {
+                TabStrip()
+                Toolbar(profileID: profileID)
+                if browser.settings.values.showsBookmarkBar { BookmarkBar() }
+                Divider()
+            }
+            .background(color ?? Color(nsColor: .windowBackgroundColor))
+            // Yazılar profil renginin üzerinde her zaman okunsun.
+            .environment(\.colorScheme, color.map { $0.needsLightText ? .dark : .light } ?? systemScheme)
             page
         }
         .ignoresSafeArea(edges: .top)
-        .navigationTitle(browser.active.displayTitle)
+        .onChange(of: browser.active.displayTitle, initial: true) { _, title in onTitle(title) }
         .alert(browser.message ?? "", isPresented: Binding(
             get: { browser.message != nil },
             set: { if !$0 { browser.message = nil } }
@@ -33,6 +43,12 @@ struct ContentView: View {
                     Button("Yeniden Dene") { tab.reload() }
                 }
                 .background(Color(nsColor: .windowBackgroundColor))
+            } else if tab.url == nil, tab.webView == nil {
+                if browser.settings.values.newTab == .blank {
+                    Color(nsColor: .windowBackgroundColor)
+                } else {
+                    StartPage(profile: manager.profile(profileID))
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

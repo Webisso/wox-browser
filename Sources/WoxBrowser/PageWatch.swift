@@ -6,6 +6,14 @@ enum PageWatch {
     static let world = WKContentWorld.world(name: "wox")
     static let isDirty = "return globalThis.woxIsDirty ? woxIsDirty() : false"
 
+    /// Sayfanın bildirdiği ikon; büyük olan yeğlenir.
+    static let iconURL = """
+        const size = l => parseInt(l.getAttribute('sizes')) || 0;
+        const all = [...document.querySelectorAll('link[rel~="icon" i], link[rel="apple-touch-icon" i]')]
+            .filter(l => l.href).sort((a, b) => size(b) - size(a));
+        return all[0]?.href ?? null;
+        """
+
     static func install(on controller: WKUserContentController) {
         controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart,
                                               forMainFrameOnly: false, in: world))

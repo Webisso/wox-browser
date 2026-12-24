@@ -32,7 +32,8 @@ func host(_ browser: Browser) -> NSWindow {
     let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700),
                      styleMask: [.titled, .closable], backing: .buffered, defer: false)
     w.isReleasedWhenClosed = false
-    w.contentView = NSHostingView(rootView: ContentView().environment(browser))
+    let manager = ProfileManager(root: FileManager.default.temporaryDirectory.appending(path: "wox-\(UUID().uuidString)"))
+    w.contentView = NSHostingView(rootView: ContentView(profileID: Profile.firstID).environment(browser).environment(manager))
     w.layoutIfNeeded()
     return w
 }

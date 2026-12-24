@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Geri, ileri, yenile ve adres çubuğu.
 struct Toolbar: View {
+    let profileID: Profile.ID
     @Environment(Browser.self) private var browser
 
     var body: some View {
@@ -29,7 +30,9 @@ struct Toolbar: View {
             .padding(.trailing, 4)
             .frame(height: 28)
             .background(.quaternary.opacity(0.6), in: .capsule)
-            .padding(.leading, 4)
+            .padding(.horizontal, 4)
+
+            ProfileMenu(profileID: profileID)
         }
         .padding(.horizontal, 8)
         .frame(height: 40)
@@ -41,6 +44,49 @@ struct Toolbar: View {
                 .frame(height: 2)
             }
         }
+    }
+}
+
+/// Pencerenin profili; menüsünden diğer profiller ve ayarlar açılır.
+struct ProfileMenu: View {
+    let profileID: Profile.ID
+    @Environment(ProfileManager.self) private var manager
+
+    var body: some View {
+        let profile = manager.profile(profileID)
+        Menu {
+            ProfileMenuItems(manager: manager, checked: profileID)
+            Divider()
+            Button("Ayarlar…") { manager.showSettings() }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "person.crop.circle.fill").font(.system(size: 14))
+                Text(profile?.name ?? "").font(.system(size: 12, weight: .medium)).lineLimit(1)
+            }
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .frame(maxWidth: 140)
+            .background(.quaternary.opacity(0.6), in: .capsule)
+            .contentShape(.capsule)
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+        .fixedSize()
+        .help("Profil: \(profile?.name ?? "")")
+        .accessibilityLabel("Profil: \(profile?.name ?? "")")
+    }
+}
+
+struct ProfileMenuItems: View {
+    let manager: ProfileManager
+    let checked: Profile.ID?
+
+    var body: some View {
+        ForEach(manager.profiles) { p in
+            Toggle(p.name, isOn: Binding(get: { p.id == checked }, set: { _ in manager.openWindow(p.id) }))
+        }
+        Divider()
+        Button("Yeni Profil…") { manager.askForNewProfile() }
+        Button("Profilleri Yönet…") { manager.showSettings(.profiles) }
     }
 }
 

@@ -7,6 +7,8 @@ struct Bookmark: Codable, Identifiable, Equatable {
     var title: String
     var url: URL?
     var children: [Bookmark]?
+    /// Yalnızca klasörlerde kullanılır.
+    var color: FolderColor?
 
     var isFolder: Bool { children != nil }
     /// Klasörün içindeki (alt klasörler dahil) adres sayısı.
@@ -59,6 +61,8 @@ final class BookmarkStore {
     }
 
     func rename(_ id: Bookmark.ID, to title: String) { edit(id) { $0.title = title } }
+
+    func setColor(_ id: Bookmark.ID, _ color: FolderColor?) { edit(id) { $0.color = color } }
 
     func remove(_ id: Bookmark.ID) { removeAll { $0.id == id } }
 

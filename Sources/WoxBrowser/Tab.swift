@@ -34,6 +34,8 @@ final class Tab: Identifiable {
         self.title = title
     }
 
+    var isSleeping: Bool { webView == nil && url != nil }
+
     var displayTitle: String {
         if !title.isEmpty { return title }
         return url?.host(percentEncoded: false) ?? url?.absoluteString ?? "Yeni Sekme"
@@ -44,7 +46,10 @@ final class Tab: Identifiable {
     func load(_ url: URL) {
         self.url = url
         failure = nil
-        if webView == nil { attach(WebEngine.makeWebView()) }
+        if webView == nil {
+            guard let browser else { return }
+            attach(WebEngine.makeWebView(configuration: browser.configuration))
+        }
         if url.isFileURL {
             webView?.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         } else {
@@ -198,6 +203,14 @@ final class Tab: Identifiable {
         let failedURL = e.userInfo[NSURLErrorFailingURLErrorKey] as? URL ?? url
         failure = Failure(url: failedURL, message: e.localizedDescription)
         url = failedURL
+    }
+
+    func pageFinished() {
+        guard let webView, let page = webView.url, let browser else { return }
+        Task {
+            let found = try? await webView.callAsyncJavaScript(PageWatch.iconURL, contentWorld: PageWatch.world) as? String
+            await browser.favicons.fetch(found.flatMap { URL(string: $0) }, for: page)
+        }
     }
 
     func pageReplaced() { editedFrames = [] }
