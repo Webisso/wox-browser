@@ -1,0 +1,45 @@
+name: Sürüm
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Etiket ile uygulamanın sürümü aynı mı
+        run: test "$TAG" = "v$(plutil -extract CFBundleShortVersionString raw Support/Info.plist)"
+      - name: Derle
+        run: ./build.sh dmg
+      - name: Paketi denetle
+        run: |
+          codesign --verify --deep --strict dist/WoxBrowser.app
+          lipo dist/WoxBrowser.app/Contents/MacOS/WoxBrowser -verify_arch arm64 x86_64
+          hdiutil verify -quiet dist/WoxBrowser.dmg
+      - name: Sürümü yayınla
+        run: |
+          version="${TAG#v}"
+          sha=$(shasum -a 256 dist/WoxBrowser.dmg | cut -d' ' -f1)
+          scripts/notes.sh "$version" > notes.md
+          test -s notes.md
+          sed -e "s|{{VERSION}}|$version|g" -e "s|{{SHA}}|$sha|g" .github/install.md >> notes.md
+          gh release create "$TAG" dist/WoxBrowser.dmg --verify-tag --title "WoxBrowser $version" --notes-file notes.md
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+      - name: Homebrew tarifini güncelle
+        run: |
+          git fetch origin main
+          git checkout -B main origin/main
+          scripts/cask.sh "${TAG#v}" "$SHA"
+          git add Casks
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(homebrew): ${TAG}"
+          git push origin main

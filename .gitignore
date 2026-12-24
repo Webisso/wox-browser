@@ -1,6 +1,31 @@
+# Derleme çıktıları
 .build/
 .build-*/
 dist/
-.DS_Store
+*.dmg
+*.xcarchive
+*.dSYM/
+
+# Xcode ve Swift
 .swiftpm/
+DerivedData/
 xcuserdata/
+*.xcuserstate
+
+# macOS
+.DS_Store
+
+# Düzenleyiciler ve kişisel araç ayarları
+.idea/
+.vscode/
+.claude/
+*.swp
+
+# Gizli kalması gerekenler
+.env
+.env.*
+*.p12
+*.p8
+*.pem
+*.cer
+*.mobileprovision
