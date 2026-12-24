@@ -1,0 +1,21 @@
+#!/bin/bash
+# Kod gönderilmeden önce testleri bu Mac'te çalıştırır; kalan test varsa gönderimi durdurur.
+# Bir kez aç: git config core.hooksPath .githooks
+set -euo pipefail
+[[ -z "${WOX_TESTED:-}" ]] || exit 0      # release.sh testleri zaten çalıştırdı
+needed=""
+while read -r _ sha ref old; do
+  [[ "$ref" == refs/heads/* && ! "$sha" =~ ^0+$ ]] || continue
+  if [[ "$old" =~ ^0+$ ]] || ! git cat-file -e "$old" 2>/dev/null; then needed=1; continue; fi
+  if [[ -n "$(git diff --name-only "$old" "$sha" -- . ':!*.md' ':!docs' ':!Casks')" ]]; then needed=1; fi
+done
+[[ -n "$needed" ]] || exit 0
+[[ -z "$(git status --porcelain)" ]] || { echo "Kaydedilmemiş değişiklik var; testler gönderilen kodu denemiş olmaz."; exit 1; }
+cd "$(git rev-parse --show-toplevel)"
+unset $(git rev-parse --local-env-vars)
+log=$(mktemp); trap 'rm -f "$log"' EXIT
+echo "Testler çalışıyor…"
+if ./build.sh test > "$log" 2>&1; then grep "Test run with" "$log" | sort -u; exit 0; fi
+grep -E "error:|recorded an issue|↳|Test run with|Fatal" "$log" | sort -u | head -40 || true
+echo "Testler geçmedi, gönderilmedi."
+exit 1

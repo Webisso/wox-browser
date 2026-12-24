@@ -22,6 +22,6 @@ git add "$plist" CHANGELOG.md
 git diff --cached --quiet || git commit -m "chore(release): v$v"
 git tag -a "v$v" -m "WoxBrowser $v"
 # Ayrı ayrı: etiket, otomasyon dosyası depodayken varsın.
-git push origin main
-git push origin "v$v"
+WOX_TESTED=1 git push origin main
+WOX_TESTED=1 git push origin "v$v"
 echo "Gönderildi. İlerleme: https://github.com/Webisso/wox-browser/actions"

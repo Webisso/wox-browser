@@ -1,14 +1,9 @@
+# Testler normalde gönderimden önce geliştiricinin Mac'inde çalışır (.githooks/pre-push).
+# Bu iş yalnızca Actions sayfasından elle başlatılır; macOS 26'da denemek için.
 name: Testler
-on:
-  push:
-    branches: [main]
-    paths-ignore: ["**.md", "docs/**", "Casks/**"]
-  pull_request:
+on: workflow_dispatch
 permissions:
   contents: read
-concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: true
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
 jobs:
@@ -28,18 +23,3 @@ jobs:
         run: |
           lines=$(grep -E "error:|recorded an issue|↳ Zaman|Test run with|Fatal" test.log | sort -u | cut -c1-260 | head -40)
           echo "::error title=Kalan testler::${lines//$'\n'/%0A}"
-  paket:
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-      - name: DMG derle
-        run: |
-          set -o pipefail
-          ./build.sh dmg 2>&1 | tee build.log
-          lipo dist/WoxBrowser.app/Contents/MacOS/WoxBrowser -verify_arch arm64 x86_64
-      - name: Derleme hatalarını özetle
-        if: failure()
-        run: |
-          lines=$(grep -E "error:" build.log | sort -u | cut -c1-300 | head -30)
-          echo "::error title=Derleme::${lines//$'\n'/%0A}"

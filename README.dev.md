@@ -1,7 +1,7 @@
 # WoxBrowser · Geliştiriciler için
 
 [![Sürüm](https://img.shields.io/github/v/release/Webisso/wox-browser?label=s%C3%BCr%C3%BCm&color=F26B3A)](https://github.com/Webisso/wox-browser/releases/latest)
-[![Testler](https://github.com/Webisso/wox-browser/actions/workflows/test.yml/badge.svg)](https://github.com/Webisso/wox-browser/actions/workflows/test.yml)
+[![Derleme](https://github.com/Webisso/wox-browser/actions/workflows/build.yml/badge.svg)](https://github.com/Webisso/wox-browser/actions/workflows/build.yml)
 [![Sürüm derlemesi](https://github.com/Webisso/wox-browser/actions/workflows/release.yml/badge.svg)](https://github.com/Webisso/wox-browser/actions/workflows/release.yml)
 [![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](Package.swift)
 [![macOS](https://img.shields.io/badge/macOS-26%2B-1E293B?logo=apple)](Package.swift)
@@ -44,7 +44,7 @@ open -n dist/WoxBrowser.app --args -dataDir /tmp/wox-deneme
 ## Katkı
 
 1. `main`'den bir dal aç.
-2. Değişikliğin için test yaz, `./build.sh test` geçsin.
+2. Değişikliğin için test yaz, `./build.sh test` geçsin. Bir kez `git config core.hooksPath .githooks` çalıştırırsan testler her `git push` öncesinde kendiliğinden çalışır; kalan varsa gönderim durur.
 3. Commit mesajlarında [Conventional Commits](https://www.conventionalcommits.org/tr/) kullan:
 
 | Ön ek | Ne zaman |
