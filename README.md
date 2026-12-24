@@ -1,74 +1,105 @@
+<div align="center">
+
+<img src="docs/logo.png" width="112" alt="WoxBrowser logosu">
+
 # WoxBrowser
 
-macOS için kişisel, hafif tarayıcı. Swift + SwiftUI + sistemdeki WebKit; harici bağımlılık yok.
+**Mac için sade ve hızlı tarayıcı.**
+
+[![Sürüm](https://img.shields.io/github/v/release/Webisso/wox-browser?label=s%C3%BCr%C3%BCm&color=F26B3A)](https://github.com/Webisso/wox-browser/releases/latest)
+[![İndirme](https://img.shields.io/github/downloads/Webisso/wox-browser/total?label=indirme&color=1E293B)](https://github.com/Webisso/wox-browser/releases)
+[![macOS](https://img.shields.io/badge/macOS-26%2B-1E293B?logo=apple)](#kurulum)
+[![İşlemci](https://img.shields.io/badge/Apple%20silicon%20%7C%20Intel-1E293B)](#kurulum)
+[![Homebrew](https://img.shields.io/badge/Homebrew-cask-FBB040?logo=homebrew&logoColor=white)](#homebrew-ile)
+
+### [⬇️ Mac için indir](https://github.com/Webisso/wox-browser/releases/latest/download/WoxBrowser.dmg)
+
+[Neler var?](#neler-var) · [Kurulum](#kurulum) · [Güncelleme](#güncelleme) · [Sık sorulanlar](#sık-sorulanlar) · [Geliştiriciler için](README.dev.md)
+
+</div>
+
+![Yeni sekme sayfası](docs/yeni-sekme.png)
+
+## Neler var?
+
+**Günlük gezinme**
+- **Hafif:** Mac'in kendi web motorunu kullanır. Bakmadığın sekmeler uyur, tıklayınca geri gelir.
+- **Profiller:** İş ve özel hayatın oturumları, sekmeleri ve yer işaretleri birbirine karışmaz.
+- **Sekme grupları:** Sekmeleri renkli gruplarda topla, kaldığın yerden devam et.
+- **Yer işaretleri:** Sürükleyerek sırala, klasöre koy. Safari'den aktarabilirsin.
+- **Sana göre yeni sekme:** Rengini, kartlarını ve favorilerini kendin seç.
+
+**Elinin altındaki araçlar** (sağ üstteki sihirli değnek)
+- Reklam ve izleyici engelleme, sayfa karartma
+- Görünen alanın, tüm sayfanın ya da tek bir öğenin ekran görüntüsü
+- Sayfanın QR kodu, renk seçici, yazı tipi bilgisi, cetvel
+- Kopyalamayı engelleyen sitelerde engeli kaldırma
+
+**Site yapanlar ve yönetenler için**
+- Çalışan yerel sunucular, telefon, tablet ve masaüstü görünümü yan yana
+- Alt alan adı, DNS, yönlendirme, WHOIS ve sertifika bilgisi
+- Çerez ve yerel depo yöneticisi, düzenli JSON görünümü
+
+![Alan adı sorgusu](docs/sorgu.png)
+
+## Kurulum
+
+macOS 26 (Tahoe) veya üstü gerekir. Apple silicon ve Intel Mac'lerde çalışır.
+
+### DMG ile
+
+1. **[WoxBrowser.dmg](https://github.com/Webisso/wox-browser/releases/latest/download/WoxBrowser.dmg)** dosyasını indirip aç.
+2. **WoxBrowser**'ı **Applications** klasörüne sürükle.
+3. Aç. İlk seferde aşağıdaki adım gerekir.
+
+### Homebrew ile
 
 ```bash
-./build.sh        # derler: dist/WoxBrowser.app
-./build.sh run    # derler ve açar
-./build.sh test   # testler
+brew tap webisso/wox-browser https://github.com/Webisso/wox-browser
+brew install --cask wox-browser
 ```
 
-Xcode'da açmak için `Package.swift` dosyasını aç.
+### İlk açılış
 
-- **Veriler:** `~/Library/Application Support/WoxBrowser` (`ayarlar.json`, `profiller.json`, her profil için `profiller/<kimlik>/`)
-- **Site verileri:** her profilin ayrı bir WebKit deposu var (`~/Library/WebKit/local.woxbrowser`)
-- **Deneme verisiyle açma:** `open dist/WoxBrowser.app --args -dataDir /bir/klasör`
+WoxBrowser henüz Apple onayından geçmediği için macOS ilk açılışta uyarı verir ve uygulamayı açmaz:
 
-## Geliştirici özellikleri
+1. Uyarıyı **Bitti** ile kapat.
+2. **Sistem Ayarları › Gizlilik ve Güvenlik** bölümüne gir, en altta WoxBrowser'ın yanındaki **Yine de Aç**'a bas.
+3. Mac parolanı gir. Bir daha sorulmaz.
+
+Yalnızca bu sayfadan ya da yukarıdaki Homebrew komutuyla indirdiğin dosya için yap.
+
+## Güncelleme
+
+<img src="docs/soru.png" width="460" alt="Yeni sürüm penceresi">
+
+Yeni sürüm çıkınca WoxBrowser açılışta sorar: **Şimdi Güncelle**, **Sonra Güncelle** ya da **Bu Sürümü Atla**. İndirip kurar ve yeniden açılır, sekmelerin geri gelir.
+
+Kendin bakmak istersen **WoxBrowser › WoxBrowser Hakkında** penceresindeki **Güncellemeleri Denetle**'ye bas. Açılıştaki denetimi **Ayarlar › Genel** bölümünden kapatabilirsin.
+
+## İşe yarayan kısayollar
 
 | Kısayol | Ne yapar |
 |---|---|
-| ⌥⌘G | Sekmeyi yeni gruba ekle (sekmeye sağ tıklayınca da) |
-| ⌘K | Komut paleti: sekme, komut, yer işareti, yerel sunucu, profil |
-| ⌥⌘I | Web Denetçisi |
-| ⌥⌘R | Ekran boyutları (telefon, tablet, masaüstü yan yana) |
-| ⇧⌘R | Önbelleksiz yenile |
+| ⌘K | Komut paleti: sekme, yer işareti veya komut ara |
+| ⌘T, ⌘W | Sekme aç, kapat |
+| ⌘L | Adres çubuğuna git |
+| ⌘D | Sayfayı yer işaretlerine ekle |
 | ⇧⌘N | Geçici pencere |
-| ⌘F, ⌘G | Sayfada bul |
-| ⌘+, ⌘−, ⌘0 | Yakınlaştırma (site başına) |
-
-## Sayfa araçları
-
-| Kısayol | Ne yapar |
-|---|---|
-| ⇧⌘S, ⌥⌘S | Ekran görüntüsü: tam sayfa, seçilen öğe |
+| ⇧⌘S | Tüm sayfanın ekran görüntüsü |
 | ⇧⌘D | Sayfaları karart |
-| ⌘Y | Geçmiş (`wox://gecmis`) |
-| ⌥⌘L | İndirilenler (`wox://indirilenler`) |
+| ⇧⌘B | Yer işareti çubuğunu bulunduğun yerde göster veya gizle |
 
-Renk seçici, yazı tipi bilgisi, cetvel, QR kod, kopyalama izni, form doldurma ve reklam engelleme Araçlar menüsündedir.
+## Sık sorulanlar
 
-## Dosyalar
+**Verilerim nereye gidiyor?**
+Geçmişin, yer işaretlerin ve ayarların Mac'inde kalır; hesap açman gerekmez. Uygulama açılışta yeni sürüm için GitHub'a bakar. Alan adı sorgusunu kullanırsan sorguladığın ad, sonucu veren servislere gönderilir.
 
-| Dosya | Görevi |
-|---|---|
-| `Browser.swift` | Sekme listesi, oturum, uyutma zamanlayıcısı |
-| `Profiles.swift` | Profiller, pencereleri ve ayrı depoları |
-| `AppSettings.swift`, `SettingsView.swift` | Ayarlar ve ayarlar penceresi |
-| `Tab.swift` | Tek sekme: yükleme, uyutma kararı |
-| `TabDelegate.swift` | WebKit olayları, yeni pencere, sayfa uyarıları |
-| `PageWatch.swift` | Doldurulmuş formları izleyen betik |
-| `BookmarkImport.swift` | HTML yer işareti okuyucu |
-| `LocalServers.swift` | Çalışan yerel sunucuları bulur |
-| `DeviceStage.swift` | Ekran boyutu görünümü |
-| `SiteTools.swift` | Ortam şeridi, site verisi silme, geliştirici menüsü |
-| `CommandPalette.swift` | ⌘K paleti |
-| `HistoryStore.swift` | Gezinme geçmişi (SQLite) |
-| `Downloads.swift`, `DownloadViews.swift` | İndirmeler ve listesi |
-| `LibraryView.swift`, `SiteStorage.swift` | Geçmiş, indirilenler, çerez ve yerel depo pencereleri |
-| `JSONViewer.swift` | JSON ağacı |
-| `ContentBlocker.swift` | Reklam ve izleyici engelleme kuralları |
-| `DarkPages.swift` | Sayfa karartma |
-| `PageTools.swift`, `PageOverlay.swift`, `Screenshot.swift`, `FormFiller.swift` | Araçlar menüsü |
-| `InternalPage.swift` | Sekmede açılan kendi sayfalarımız ve ayarlar menüsü |
-| `Support/ikon/` | Logonun çizimi; değişince `olustur.sh` çalıştırılır |
-| `TabGroups.swift` | Sekme grupları: kurallar, şerit yerleşimi, başlık ve menüler |
-| `ErrorPage.swift` | Açılamayan sayfaların açıklamalı ekranı |
-| `SiteSecurity.swift` | Kilit, sertifika okuma ve site bilgisi penceresi |
-| `DomainLookup.swift`, `LookupPage.swift` | `wox://sorgu`: alt alan adları, DNS (dig), yönlendirme (curl), WHOIS (whois, olmazsa RDAP) |
-| `Subdomains.swift` | Alt alan adı bulucu ve Cloudflare kontrolü |
-| `CopyUnlock.swift` | Kopyalamayı engelleyen sitelerde engeli kaldırır |
-| `QRCode.swift` | Sayfanın QR kodu (PNG, SVG) |
-| `BookmarkDrag.swift` | Yer işaretlerini sürükleme ve klasör listesi |
-| `StartPage.swift`, `StartDesign.swift` | Yeni sekme sayfası, favori kartları ve tasarım kutusu |
-| `AboutView.swift` | Hakkında penceresi |
+**Chrome eklentileri çalışır mı?**
+Hayır. En çok aranan araçlar içinde geliyor.
+
+**Nasıl kaldırırım?**
+Uygulamayı Çöp Sepeti'ne at ya da `brew uninstall --cask wox-browser` yaz. Verilerini de silmek için `brew uninstall --zap --cask wox-browser` kullan.
+
+**Bir sorun buldum.**
+[Buradan bildir](https://github.com/Webisso/wox-browser/issues). Sürümünü Hakkında penceresinde görebilirsin.
