@@ -15,9 +15,16 @@ enum PageWatch {
         """
 
     static func install(on controller: WKUserContentController) {
+        controller.add(Handler(), contentWorld: world, name: "wox")
+        setScripts(on: controller, extra: nil)
+    }
+
+    /// WebKit tek bir betiği kaldıramıyor; değişince hepsi yeniden eklenir.
+    static func setScripts(on controller: WKUserContentController, extra: WKUserScript?) {
+        controller.removeAllUserScripts()
         controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart,
                                               forMainFrameOnly: false, in: world))
-        controller.add(Handler(), contentWorld: world, name: "wox")
+        if let extra { controller.addUserScript(extra) }
     }
 
     private final class Handler: NSObject, WKScriptMessageHandler {

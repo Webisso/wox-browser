@@ -191,6 +191,7 @@ enum PaletteItems {
         }
         list += [
             command("Yer İşareti Çubuğunu Göster/Gizle", "menubar.rectangle", "⇧⌘B") { b.settings.values.showsBookmarkBar.toggle() },
+            command("Sayfaları Karart (Aç/Kapat)", "moon", "⌥⌘D") { b.settings.values.darkPages.toggle() },
             command("Geçmişi Göster", "clock", "⌘Y") { m.showLibrary(.history) },
             command("İndirilenler", "arrow.down.circle", "⌥⌘L") { m.showLibrary(.downloads) },
             command("Çerez Yöneticisi", "circle.grid.2x2") { m.showLibrary(.cookies) },

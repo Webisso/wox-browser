@@ -42,6 +42,12 @@ struct Preferences: Codable, Equatable {
     var sleepMinutes = 15.0
     var showsLocalServers = true
     var formatsJSON = true
+    var blocksAds = true
+    /// Engellemenin kapalı olduğu siteler (alt alan adları dahil).
+    var adsAllowed: Set<String> = []
+    var darkPages = false
+    /// Karartılmayan siteler: "ornek.com" veya "localhost:3000".
+    var darkExceptions: Set<String> = []
     /// Boşsa İndirilenler klasörü.
     var downloadFolder = ""
     var asksDownloadLocation = false
@@ -69,6 +75,10 @@ struct Preferences: Codable, Equatable {
         barStyle = read(.barStyle, barStyle)
         sleepEnabled = read(.sleepEnabled, sleepEnabled)
         showsLocalServers = read(.showsLocalServers, showsLocalServers)
+        blocksAds = read(.blocksAds, blocksAds)
+        adsAllowed = read(.adsAllowed, adsAllowed)
+        darkPages = read(.darkPages, darkPages)
+        darkExceptions = read(.darkExceptions, darkExceptions)
         formatsJSON = read(.formatsJSON, formatsJSON)
         downloadFolder = read(.downloadFolder, downloadFolder)
         asksDownloadLocation = read(.asksDownloadLocation, asksDownloadLocation)

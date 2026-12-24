@@ -1,3 +1,4 @@
+import AppKit
 import Observation
 import WebKit
 
@@ -111,6 +112,15 @@ final class Tab: Identifiable {
         if devices.isEmpty { webView?.pageZoom = browser?.zoom(for: url) ?? 1 }
     }
 
+    /// `live`: açık sayfanın renkleri de hemen değişsin. Yeni sayfada bunu eklenen betik yapar.
+    func applyDarkPages(live: Bool = false) {
+        guard let browser else { return }
+        let on = DarkPages.applies(to: url, browser.settings.values)
+        for w in [webView].compactMap(\.self) + mirrors.map(\.webView) {
+            if live { DarkPages.set(on, in: w) } else { w.appearance = on ? NSAppearance(named: .darkAqua) : nil }
+        }
+    }
+
     // MARK: Ekran boyutları
 
     func toggle(_ device: Device) {
@@ -145,6 +155,7 @@ final class Tab: Identifiable {
                 m.webView.load(URLRequest(url: url))
             }
         }
+        applyDarkPages()
     }
 
     private func drop(_ mirror: Mirror) {
@@ -165,6 +176,7 @@ final class Tab: Identifiable {
         self.webView = webView
         page = PageBox(webView)
         applyZoom()
+        applyDarkPages()
 
         observers = [
             webView.observe(\.url) { [weak self] w, _ in
@@ -173,6 +185,7 @@ final class Tab: Identifiable {
                     let isNew = self.url != url
                     self.url = url
                     self.syncMirrors()
+                    self.applyDarkPages()
                     // Sayfa yenilenmeden değişen adresler (tek sayfalı uygulamalar).
                     if isNew, !w.isLoading { self.browser?.recordVisit(url, title: self.title) }
                 }

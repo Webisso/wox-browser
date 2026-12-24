@@ -94,6 +94,12 @@ private struct GeneralSettings: View {
                 }
                 .disabled(!settings.values.savesHistory)
             }
+            Section {
+                Toggle("Reklamları ve izleyicileri engelle", isOn: $settings.values.blocksAds)
+                SiteExceptions(title: "engelleme kapalı", sites: $settings.values.adsAllowed)
+            } header: { Text("Reklam engelleme") } footer: {
+                Text("Yaygın reklam ve izleme ağlarını kapsar. Bir site bozulursa Araçlar menüsünden yalnızca o sitede kapat.")
+            }
             Section("Arama") {
                 Picker("Arama motoru", selection: $settings.values.searchEngine) {
                     ForEach(SearchEngine.allCases) { Text($0.name).tag($0) }
@@ -115,6 +121,12 @@ private struct AppearanceSettings: View {
                     Text("Koyu").tag(Preferences.Theme.dark)
                 }
                 .pickerStyle(.segmented)
+            }
+            Section {
+                Toggle("Sayfaları karart", isOn: $settings.values.darkPages)
+                SiteExceptions(title: "karartma kapalı", sites: $settings.values.darkExceptions)
+            } header: { Text("Web sayfaları") } footer: {
+                Text("Koyu görünümü olan siteler kendi renkleriyle açılır, olmayanların renkleri çevrilir.")
             }
             Section("Yer işareti çubuğu") {
                 Toggle("Çubuğu göster", isOn: $settings.values.showsBookmarkBar)

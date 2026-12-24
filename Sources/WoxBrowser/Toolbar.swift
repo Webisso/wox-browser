@@ -4,6 +4,7 @@ import SwiftUI
 struct Toolbar: View {
     let profileID: Profile.ID
     @Environment(Browser.self) private var browser
+    @Environment(ProfileManager.self) private var manager
 
     var body: some View {
         let tab = browser.active
@@ -47,6 +48,14 @@ struct Toolbar: View {
             .padding(.horizontal, 4)
 
             DownloadsButton()
+
+            Menu { PageToolsMenuItems(browser: browser, manager: manager) } label: {
+                Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .medium))
+                    .frame(width: 28, height: 28).contentShape(.circle)
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+            .help("Araçlar")
+            .accessibilityLabel("Araçlar")
 
             Menu { DeveloperMenuItems(browser: browser) } label: {
                 Image(systemName: "hammer").font(.system(size: 13, weight: .medium))

@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         applyTheme()
+        manager.followPageSettings()
         manager.openInitialWindows()
         Task { await manager.removeLeftoverStores() }
     }
@@ -26,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         ProfileManager.confirmStopping(manager.runningDownloads) ? .terminateNow : .terminateCancel
     }

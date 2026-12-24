@@ -60,6 +60,7 @@ final class Browser {
         activeID = restored[index].id
         tabs = restored
         for tab in tabs { tab.browser = self }
+        PageWatch.setScripts(on: configuration.userContentController, extra: DarkPages.userScript(settings.values))
         bookmarks.onError = { [weak self] in self?.message = $0 }
         // Yalnızca seçili sekme yüklenir; diğerleri tıklanana kadar uykuda kalır.
         active.wake()
@@ -216,6 +217,12 @@ final class Browser {
 
     var environment: SiteEnvironment {
         settings.values.showsEnvironment ? .of(active.url, marked: settings.values.environments) : .hidden
+    }
+
+    /// Karanlık mod ayarı değişti: yeni sayfalar ve açık olanlar güncellenir.
+    func darkPagesChanged() {
+        PageWatch.setScripts(on: configuration.userContentController, extra: DarkPages.userScript(settings.values))
+        for tab in tabs { tab.applyDarkPages(live: true) }
     }
 
     // MARK: Sayfada bul

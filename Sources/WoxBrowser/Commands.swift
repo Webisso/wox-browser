@@ -58,6 +58,9 @@ struct BrowserCommands: Commands {
             Button("Çerezler") { manager.showLibrary(.cookies) }.disabled(browser == nil)
             Button("Yerel Depo") { manager.showLibrary(.storage) }.disabled(browser == nil)
         }
+        CommandMenu("Araçlar") {
+            PageToolsMenuItems(browser: browser, manager: manager, hasShortcuts: true)
+        }
         CommandMenu("Geliştirici") {
             DeveloperMenuItems(browser: browser, hasShortcuts: true)
         }

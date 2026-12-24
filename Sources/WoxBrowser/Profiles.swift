@@ -33,6 +33,8 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     private(set) var currentID: Profile.ID?
     private var browsers: [Profile.ID: Browser] = [:]
     let settings: AppSettings
+    @ObservationIgnored let blocker: ContentBlocker
+    @ObservationIgnored private var lastDark: (Bool, Set<String>)?
     let localServers = LocalServers()
 
     @ObservationIgnored private var openIDs: [Profile.ID] = []
@@ -47,6 +49,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     init(root: URL) {
         self.root = root
         settings = AppSettings(file: JSONFile(url: root.appending(path: "ayarlar.json")))
+        blocker = ContentBlocker(settings: settings)
         file = JSONFile(url: root.appending(path: "profiller.json"))
         super.init()
         if let saved = file.load(), !saved.profiles.isEmpty {
@@ -103,11 +106,13 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         if let b = browsers[id] { return b }
         if temporary.contains(where: { $0.id == id }) {
             let b = Browser(settings: settings, isTemporary: true)   // depo yalnızca bellekte
+            blocker.attach(b.configuration.userContentController)
             browsers[id] = b
             return b
         }
         let dir = folder(id)
-        let store = Self.dataStore(id)
+        let configuration = WebEngine.makeConfiguration(store: Self.dataStore(id))
+        blocker.attach(configuration.userContentController)
         let b = Browser(
             sessionFile: JSONFile(url: dir.appending(path: "oturum.json")),
             bookmarks: BookmarkStore(file: JSONFile(url: dir.appending(path: "yer-isaretleri.json"))),
@@ -116,7 +121,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             history: HistoryStore(file: dir.appending(path: "gecmis.sqlite")),
             downloads: DownloadStore(file: JSONFile(url: dir.appending(path: "indirmeler.json")), settings: settings),
             zoomFile: JSONFile(url: dir.appending(path: "yakinlastirma.json")),
-            configuration: WebEngine.makeConfiguration(store: store)
+            configuration: configuration
         )
         if settings.values.historyDays > 0 { b.history.removeOlder(than: .now - Double(settings.values.historyDays) * 86400) }
         browsers[id] = b
@@ -126,6 +131,18 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     /// Penceresi açık olan profiller.
     var openBrowsers: [(profile: Profile, browser: Browser)] {
         (profiles + temporary).compactMap { p in browsers[p.id].map { (p, $0) } }
+    }
+
+    /// Engelleme ve karartma ayarlarını açık bütün pencerelere uygular; ayar değişince yeniden çalışır.
+    func followPageSettings(last: (Bool, Set<String>)? = nil) {
+        let now = withObservationTracking {
+            (settings.values.darkPages, settings.values.darkExceptions)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followPageSettings(last: self?.lastDark) }
+        }
+        lastDark = now
+        if let last, last != now { browsers.values.forEach { $0.darkPagesChanged() } }
+        Task { await blocker.refresh() }
     }
 
     func saveSessions() { browsers.values.forEach { $0.saveSession() } }
