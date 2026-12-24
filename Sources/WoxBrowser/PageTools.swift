@@ -230,6 +230,7 @@ struct ToolResultView: View {
                     Button("Finder'da Göster") { NSWorkspace.shared.activateFileViewerSelecting(saved) }
                 }
             }
+            .fixedSize()
         }
     }
 

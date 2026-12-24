@@ -200,6 +200,7 @@ final class Browser {
             newTab(url: url, select: false)
         } else {
             active.load(url)
+            DispatchQueue.main.async { self.focusPage() }
         }
     }
 

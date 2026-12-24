@@ -26,6 +26,17 @@ Xcode'da açmak için `Package.swift` dosyasını aç.
 | ⌘F, ⌘G | Sayfada bul |
 | ⌘+, ⌘−, ⌘0 | Yakınlaştırma (site başına) |
 
+## Sayfa araçları
+
+| Kısayol | Ne yapar |
+|---|---|
+| ⇧⌘S, ⌥⌘S | Ekran görüntüsü: tam sayfa, seçilen öğe |
+| ⇧⌘D | Sayfaları karart |
+| ⌘Y | Geçmiş (aynı pencerede indirilenler, çerezler, yerel depo) |
+| ⌥⌘L | İndirilenler |
+
+Renk seçici, yazı tipi bilgisi, cetvel, form doldurma ve reklam engelleme Araçlar menüsündedir.
+
 ## Dosyalar
 
 | Dosya | Görevi |
@@ -41,3 +52,10 @@ Xcode'da açmak için `Package.swift` dosyasını aç.
 | `DeviceStage.swift` | Ekran boyutu görünümü |
 | `SiteTools.swift` | Ortam şeridi, site verisi silme, geliştirici menüsü |
 | `CommandPalette.swift` | ⌘K paleti |
+| `HistoryStore.swift` | Gezinme geçmişi (SQLite) |
+| `Downloads.swift`, `DownloadViews.swift` | İndirmeler ve listesi |
+| `LibraryView.swift`, `SiteStorage.swift` | Geçmiş, indirilenler, çerez ve yerel depo pencereleri |
+| `JSONViewer.swift` | JSON ağacı |
+| `ContentBlocker.swift` | Reklam ve izleyici engelleme kuralları |
+| `DarkPages.swift` | Sayfa karartma |
+| `PageTools.swift`, `PageOverlay.swift`, `Screenshot.swift`, `FormFiller.swift` | Araçlar menüsü |

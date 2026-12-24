@@ -35,8 +35,10 @@ struct AddressField: NSViewRepresentable {
         // Profil rengine göre yazı rengi de açık/koyu olsun.
         f.appearance = NSAppearance(named: context.environment.colorScheme == .dark ? .darkAqua : .aqua)
         // Kullanıcı yazarken sayfa olayları metni ezmesin; sekme değiştiyse yenile.
-        if (tabChanged || f.currentEditor() == nil), f.stringValue != text {
+        if tabChanged || f.currentEditor() == nil { c.isEdited = false }
+        if !c.isEdited, f.stringValue != text {
             f.stringValue = text
+            f.currentEditor()?.selectAll(nil)
         }
         if c.handledFocusRequest != focusRequest {
             c.handledFocusRequest = focusRequest
@@ -61,8 +63,13 @@ struct AddressField: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextFieldDelegate {
         var parent: AddressField
         var handledFocusRequest = 0
+        /// Kullanıcı bir şey yazdı ve henüz onaylamadı.
+        var isEdited = false
 
         init(_ parent: AddressField) { self.parent = parent }
+
+        func controlTextDidChange(_ n: Notification) { isEdited = true }
+        func controlTextDidEndEditing(_ n: Notification) { isEdited = false }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
             switch selector {

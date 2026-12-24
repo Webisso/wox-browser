@@ -121,7 +121,7 @@ struct CookiesPage: View {
                 TableColumn("Bitiş") { r in
                     Text(r.cookie.expiresDate.map { $0.formatted(.dateTime.day().month().year()) } ?? "Oturum")
                 }
-                .width(min: 60, ideal: 80)
+                .width(min: 80, ideal: 100)
                 TableColumn("Özellik") { r in
                     Text([r.cookie.isSecure ? "Secure" : nil, r.cookie.isHTTPOnly ? "HttpOnly" : nil].compactMap(\.self).joined(separator: " "))
                         .font(.system(size: 11)).foregroundStyle(.secondary)

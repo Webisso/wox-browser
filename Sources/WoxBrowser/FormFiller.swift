@@ -27,8 +27,8 @@ enum FormFiller {
       if (has(/t\.?c\.? ?(kimlik|no)|tckn|kimlik no/)) return '10000000146';
       if (has(/vergi|tax/)) return '1234567890';
       if (has(/kullanici|user ?name|nick/)) return user;
-      if (has(/soyad|surname|last ?name|family ?name/) && !has(/ad soyad|ad ve soyad|adi soyad/)) return last;
-      if (has(/ad soyad|ad ve soyad|adi soyad|full ?name|cardholder/)) return `${first} ${last}`;
+      if (has(/soyad|surname|last ?name|family ?name/) && !has(/\badi?(niz)? (ve )?soyad/)) return last;
+      if (has(/\badi?(niz)? (ve )?soyad|full ?name/)) return `${first} ${last}`;
       if (has(/first ?name|given ?name|\badi?\b|\badiniz\b|\bisim\b/)) return first;
       if (has(/posta kodu|zip|postal/)) return '34710';
       if (has(/ilce|district/)) return 'Kadıköy';

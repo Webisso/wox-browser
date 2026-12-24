@@ -49,7 +49,7 @@ import Testing
     }
 
     @Test func overlayTools() async throws {
-        let (_, w) = try await open("<body style='margin:0'><button id=d onclick='window.basildi=1' style='position:absolute;left:50px;top:60px;width:200px;height:40px;font:italic 700 18px/24px Georgia;color:#ff0000;letter-spacing:1px'>x</button>")
+        let (_, w) = try await open("<body style='margin:0'><button id=d onclick='window.basildi=1' style='position:absolute;left:50px;top:60px;width:200px;height:40px;font:italic 700 18px/24px Georgia;color:#ff0000;letter-spacing:1px'>x</button><div style='position:absolute;left:400px;top:60px;width:100px;height:40px'></div>")
         let click = "document.getElementById('wox-overlay').dispatchEvent(new MouseEvent('click',{clientX:100,clientY:80,bubbles:true}))"
         func ready() async throws { try await eventually("katman") { try await w.evaluateJavaScript("!!document.getElementById('wox-overlay')") as? Bool == true } }
         async let pick = PageOverlay.pick(in: w)
@@ -61,6 +61,14 @@ import Testing
         for part in ["Georgia", "18px", "24px", "700", "italic", "1px", "#FF0000"] { #expect(text.contains(part), "\(text)") }
         async let ruler = PageOverlay.text(.ruler, in: w)
         try await ready(); _ = try await w.evaluateJavaScript(click)
+        // Sabitlenen düğme (sağ kenarı 250) ile kutu (sol kenarı 400) arasında kırmızı mesafe etiketi
+        let before = color(try await Screenshot.visible(w), 280.0 / 600, 80.25 / 400)
+        #expect(before.greenComponent > 0.95)
+        _ = try await w.evaluateJavaScript(click.replacingOccurrences(of: "'click',{clientX:100", with: "'mousemove',{clientX:450"))
+        try await eventually("mesafe") {
+            let c = color(try await Screenshot.visible(w), 280.0 / 600, 80.25 / 400)
+            return c.redComponent > 0.8 && c.greenComponent < 0.5
+        }
         _ = try await w.evaluateJavaScript("dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))")
         #expect(await ruler == nil)
         // Araçlar sayfaya tıklamamalı ve arkada iz bırakmamalı
@@ -69,22 +77,33 @@ import Testing
 
     @Test func formFilling() async throws {
         let (_, w) = try await open("""
-            <form onsubmit='window.gitti=1'><label>Ad <input name=firstName></label><label>Soyadınız <input name=a1></label><input name=adSoyad><input type=email name=e>
+            <form onsubmit='window.gitti=1'><label>Ad <input name=firstName></label><label>Soyadınız <input name=a1></label><input name=soyad placeholder=Soyad><input name=adSoyad><input type=email name=e>
             <input name=telefon maxlength=5><input type=password name=p><input type=number name=yas min=18 max=25><input type=date name=dogumTarihi>
             <input name=dolu value=kalsin><input name=kapali disabled><input name=gizli style='display:none'><input name=cardNumber autocomplete=cc-number><input type=file name=f>
             <select name=s><option value=''>Seç</option><option value=1>Bir</option></select><input type=radio name=r value=1><input type=radio name=r value=2>
             <input type=checkbox name=kosul required><input type=checkbox name=bulten><textarea name=mesaj></textarea></form>
             <script>window.olay=0;addEventListener('input',()=>olay++)</script>
             """)
-        #expect(await FormFiller.fill(in: w) == 12)
+        #expect(await FormFiller.fill(in: w) == 13)
         let v = try await w.evaluateJavaScript("Object.fromEntries([...document.querySelectorAll('input,select,textarea')].filter(e=>e.type!='radio'&&e.type!='file').map(e=>[e.name,e.type=='checkbox'?String(e.checked):e.value]))") as? [String: String] ?? [:]
         #expect(["Ayşe", "Mehmet", "Zeynep", "Emre", "Elif", "Can"].contains(v["firstName"]))
         #expect(["Yılmaz", "Kaya", "Demir", "Çelik", "Şahin"].contains(v["a1"]) && v["adSoyad"]?.contains(" ") == true)
+        #expect(v["soyad"] == v["a1"])
         #expect(v["e"]?.hasSuffix("@example.com") == true && v["telefon"]?.count == 5 && v["yas"] == "25" && v["dogumTarihi"] == "1990-05-15")
         #expect(v["dolu"] == "kalsin" && v["kapali"] == "" && v["gizli"] == "" && v["cardNumber"] == "")
         #expect(v["s"] == "1" && v["kosul"] == "true" && v["bulten"] == "false" && v["mesaj"]?.isEmpty == false && v["p"]?.isEmpty == false)
         #expect(try await w.evaluateJavaScript("document.querySelectorAll('[type=radio]:checked').length*100 + (olay > 8 ? 1 : 0) + (window.gitti ?? 0)*1000") as? Int == 101)
         #expect(await FormFiller.fill(in: w) == 0)
+    }
+
+    /// Adres çubuğu odaktayken başlangıç sayfasından açılan adres de görünmeli.
+    @Test func addressFollowsPage() async throws {
+        let b = Browser(); let win = host(b); defer { win.close() }
+        let field = try #require(find(AddressField.Field.self, in: win.contentView))
+        field.focusAndSelectAll()
+        let site = try Site(["a.html": "<title>A</title>"])
+        b.open(bookmark: site["a.html"])
+        try await eventually("adres") { field.stringValue.hasSuffix("a.html") }
     }
 
     @Test func colorText() {

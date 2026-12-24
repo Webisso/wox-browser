@@ -41,7 +41,7 @@ enum PageOverlay {
         .pad { background:rgba(48,209,88,.28) } .mar { background:rgba(255,159,10,.28) }
         .tip { background:#1c1c1e; color:#fff; font:12px/1.5 -apple-system,system-ui; padding:6px 10px; border-radius:8px; white-space:pre; max-width:90vw; box-shadow:0 4px 14px rgba(0,0,0,.35) }
         .line { background:#ff453a } .num { background:#ff453a; color:#fff; font:600 11px/16px -apple-system,system-ui; padding:0 5px; border-radius:4px; transform:translate(-50%,-50%) }
-        .help { left:50%; bottom:16px; transform:translateX(-50%); background:#1c1c1e; color:#fff; font:12px/1.5 -apple-system,system-ui; padding:6px 14px; border-radius:99px }`);
+        .help { left:50%; bottom:16px; transform:translateX(-50%); background:#1c1c1e; color:#fff; font:12px/1.5 -apple-system,system-ui; padding:6px 14px; border-radius:99px; white-space:nowrap }`);
       root.adoptedStyleSheets = [sheet];
       document.documentElement.append(host);
       try { host.showPopover(); } catch {}
