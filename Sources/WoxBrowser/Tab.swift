@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import Security
 import WebKit
 
 /// Tek bir sekme. `webView` yoksa sekme boştur ya da uykudadır.
@@ -7,7 +8,10 @@ import WebKit
 final class Tab: Identifiable {
     struct Failure {
         let url: URL?
-        let message: String
+        let problem: PageProblem
+        /// Teknik ad ve numara; aramak isteyenler için.
+        let code: String
+        var certificates: [Certificate] = []
     }
 
     let id = UUID()
@@ -21,7 +25,8 @@ final class Tab: Identifiable {
     private(set) var title = "" { didSet { if title != oldValue { browser?.sessionChanged() } } }
     private(set) var isLoading = false
     private(set) var progress = 0.0
-    private(set) var failure: Failure?
+    private(set) var failure: Failure? { didSet { updateSecurity() } }
+    private(set) var security = SiteSecurity.hidden
     private var historyBack = false
     private var historyForward = false
 
@@ -59,8 +64,9 @@ final class Tab: Identifiable {
             discardWebView()
             devices = []
             failure = nil
-            self.url = page.url
-            title = page.title
+            self.url = InternalPage.clean(url)
+            title = InternalPage.title(url) ?? page.title
+            updateSecurity()
             return
         }
         if internalPage != nil { title = "" }
@@ -87,7 +93,10 @@ final class Tab: Identifiable {
     }
 
     /// Hata ekranındayken "geri", hatadan önceki sayfaya döner.
-    private var pageUnderFailure: URL? { failure == nil ? nil : webView?.url }
+    private var pageUnderFailure: URL? {
+        if case .http = failure?.problem { return nil }      // hata veren sayfa zaten yüklendi
+        return failure == nil ? nil : webView?.url
+    }
     var canGoBack: Bool { historyBack || pageUnderFailure != nil }
     var canGoForward: Bool { historyForward }
 
@@ -96,11 +105,18 @@ final class Tab: Identifiable {
             failure = nil
             url = page
         } else {
+            leaveHTTPError()
             webView?.goBack()
         }
     }
 
-    func goForward() { webView?.goForward() }
+    func goForward() {
+        leaveHTTPError()
+        webView?.goForward()
+    }
+
+    /// Hata açıklaması kalkmadan adres değişikliği dinlenmez.
+    private func leaveHTTPError() { if case .http = failure?.problem { failure = nil } }
 
     func reload() {
         if let failed = failure?.url {
@@ -197,12 +213,15 @@ final class Tab: Identifiable {
                     guard let self, self.failure == nil, let url = w.url else { return }
                     let isNew = self.url != url
                     self.url = url
+                    self.updateSecurity()
                     self.syncMirrors()
                     self.applyDarkPages()
                     // Sayfa yenilenmeden değişen adresler (tek sayfalı uygulamalar).
                     if isNew, !w.isLoading { self.browser?.recordVisit(url, title: self.title) }
                 }
             },
+            webView.observe(\.serverTrust) { [weak self] _, _ in MainActor.assumeIsolated { self?.updateSecurity() } },
+            webView.observe(\.hasOnlySecureContent) { [weak self] _, _ in MainActor.assumeIsolated { self?.updateSecurity() } },
             webView.observe(\.title) { [weak self] w, _ in
                 MainActor.assumeIsolated {
                     // Uyanırken yeni başlık gelene kadar eskisi kalsın.
@@ -226,6 +245,25 @@ final class Tab: Identifiable {
                 MainActor.assumeIsolated { self?.historyForward = w.canGoForward }
             },
         ]
+    }
+
+    // MARK: Güvenlik
+
+    private func updateSecurity() {
+        if let failure {
+            let isWeb = ["http", "https"].contains(failure.url?.scheme?.lowercased())
+            security = failure.problem == .certificate ? .badCertificate : isWeb ? .neutral : .hidden
+            return
+        }
+        let new = SiteSecurity.of(url, committed: webView?.backForwardList.currentItem?.url, hasCertificate: webView?.serverTrust != nil,
+                                  onlySecureContent: webView?.hasOnlySecureContent ?? false)
+        if new != security { security = new }
+    }
+
+    /// Site, ara ve kök sertifikalar.
+    var certificates: [Certificate] {
+        if let failure { return failure.certificates }
+        return [.secure, .mixed].contains(security) ? Certificate.chain(webView?.serverTrust) : []
     }
 
     func discardWebView() {
@@ -320,9 +358,15 @@ final class Tab: Identifiable {
         if e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled { return }
         if e.domain == "WebKitErrorDomain" && (e.code == 102 || e.code == 204) { return }
         let failedURL = e.userInfo[NSURLErrorFailingURLErrorKey] as? URL ?? url
-        failure = Failure(url: failedURL, message: e.localizedDescription)
+        let list = (e.userInfo["NSErrorPeerCertificateChainKey"] as? [SecCertificate]) ?? []
+        let trust = e.userInfo[NSURLErrorFailingURLPeerTrustErrorKey].map { $0 as! SecTrust }
+        let chain = Certificate.chain(trust)
+        failure = Failure(url: failedURL, problem: PageProblem(e), code: "\(e.domain) \(e.code)", certificates: chain.isEmpty ? Certificate.chain(list) : chain)
         url = failedURL
     }
+
+    /// Site hata kodunu boş bir sayfayla gönderdi; beyaz ekran yerine açıklama göster.
+    func emptyResponse(_ status: Int) { failure = Failure(url: url, problem: .http(status), code: "HTTP \(status)") }
 
     func pageFinished() {
         guard let webView, let page = webView.url, let browser else { return }
@@ -336,6 +380,7 @@ final class Tab: Identifiable {
     func pageReplaced() {
         editedFrames.removeAll { $0.webView === webView }
         applyZoom()
+        updateSecurity()
     }
 
     func formEdited(in frame: WKFrameInfo, of webView: WKWebView) {
@@ -345,6 +390,6 @@ final class Tab: Identifiable {
     func processCrashed() {
         // Görünmeyen sekme sessizce uyur, seçilince yeniden yüklenir.
         if let browser, browser.activeID != id, canReload { return discardWebView() }
-        failure = Failure(url: url, message: "Sayfa beklenmedik şekilde kapandı.")
+        failure = Failure(url: url, problem: .crashed, code: "WebContent kapandı")
     }
 }

@@ -24,6 +24,9 @@ final class Browser {
     let isTemporary: Bool
     @ObservationIgnored let configuration: WKWebViewConfiguration
     var showsPalette = false
+    /// Kilide tıklayınca açılan bağlantı ve sertifika penceresi.
+    var showsSiteInfo = false
+    @ObservationIgnored private var lookups: [String: DomainLookup] = [:]
     /// Sayfa araçlarının (ekran görüntüsü, renk…) gösterilen sonucu.
     var toolResult: ToolResult?
 
@@ -128,6 +131,25 @@ final class Browser {
         select(tab)
     }
 
+    /// Alan adı sorgusunu açar; açık bir sorgu sekmesi varsa onu kullanır.
+    func lookUp(_ host: String, _ section: DomainLookup.Section) {
+        guard let domain = DomainLookup.domain(from: host) else { return show(.lookup) }
+        lookup(for: domain).section = section
+        show(.lookup)
+        active.load(InternalPage.lookupURL(domain))
+    }
+
+    func lookUpActiveSite() {
+        if let host = active.url?.host(), active.internalPage == nil, !SiteSecurity.isLocal(host) { lookUp(host, .dns) } else { show(.lookup) }
+    }
+
+    func lookup(for domain: String) -> DomainLookup {
+        if let old = lookups[domain] { return old }
+        let new = DomainLookup(domain: domain)
+        lookups[domain] = new
+        return new
+    }
+
     /// Bir sayfanın açtığı yeni pencereyi sekme olarak alır.
     func adopt(_ webView: WKWebView, url: URL?) {
         let tab = Tab(url: url)
@@ -148,7 +170,7 @@ final class Browser {
 
     func select(_ tab: Tab) {
         active.lastUsed = .now
-        if activeID != tab.id { isFinding = false; findFailed = false }
+        if activeID != tab.id { isFinding = false; findFailed = false; showsSiteInfo = false }
         activeID = tab.id
         if let g = group(tab.groupID), g.isCollapsed { edit(g.id) { $0.isCollapsed = false } }
         tab.lastUsed = .now

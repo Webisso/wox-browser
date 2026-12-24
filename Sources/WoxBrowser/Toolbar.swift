@@ -19,6 +19,7 @@ struct Toolbar: View {
 
             let environment = browser.environment
             HStack(spacing: 4) {
+                SecurityButton(browser: browser)
                 if let color = environment.color {
                     Text(environment.name).font(.system(size: 10, weight: .bold))
                         .foregroundStyle(environment == .test ? .black : .white)
@@ -41,7 +42,7 @@ struct Toolbar: View {
                 }
                 if !browser.isTemporary, tab.internalPage == nil { StarMenu() }
             }
-            .padding(.leading, environment.color == nil ? 12 : 6)
+            .padding(.leading, environment.color == nil && tab.security == .hidden ? 12 : 6)
             .padding(.trailing, 4)
             .frame(height: 28)
             .background(.quaternary.opacity(0.6), in: .capsule)

@@ -8,6 +8,7 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// Ekran boyutu görünümündeki ek sayfa: sekmenin durumunu değiştirmez.
     private let isMirror: Bool
     private var mainMIMEType: String?
+    private var mainStatus = 200
 
     init(tab: Tab, isMirror: Bool = false) {
         self.tab = tab
@@ -27,6 +28,14 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if JSONViewer.isJSON(mainMIMEType), tab?.browser?.settings.values.formatsJSON == true {
             Task { await JSONViewer.show(in: webView) }
+        }
+        if mainStatus >= 400, !isMirror {
+            let status = mainStatus, page = webView.url
+            Task { [weak self] in
+                let empty = try? await webView.callAsyncJavaScript("return !document.body || (!document.body.children.length && !document.body.textContent.trim())",
+                                                                   contentWorld: PageWatch.world) as? Bool
+                if empty == true, webView.url == page, !webView.isLoading { self?.tab?.emptyResponse(status) }
+            }
         }
         if !isMirror { tab?.pageFinished() }
     }
@@ -72,7 +81,10 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
         let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         let isAttachment = disposition.lowercased().trimmingCharacters(in: .whitespaces).hasPrefix("attachment")
         if response.canShowMIMEType, !isAttachment {
-            if response.isForMainFrame { mainMIMEType = response.response.mimeType }
+            if response.isForMainFrame {
+                mainMIMEType = response.response.mimeType
+                mainStatus = (response.response as? HTTPURLResponse)?.statusCode ?? 200
+            }
             return .allow
         }
         // Aynalar aynı dosyayı ikinci kez indirmesin.

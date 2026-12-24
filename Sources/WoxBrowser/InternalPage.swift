@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Tarayıcının kendi sayfaları; web sayfası gibi sekmede açılır.
 enum InternalPage: String, CaseIterable {
-    case history = "gecmis", downloads = "indirilenler"
+    case history = "gecmis", downloads = "indirilenler", lookup = "sorgu"
 
     static let scheme = "wox"
 
@@ -13,10 +13,23 @@ enum InternalPage: String, CaseIterable {
 
     var url: URL { URL(string: "\(Self.scheme)://\(rawValue)")! }
 
+    static func lookupURL(_ domain: String) -> URL { lookup.url.appending(path: domain) }
+
+    /// Sorgu sayfasının adresindeki alan adı.
+    static func domain(_ url: URL?) -> String? {
+        guard let url, Self(url) == .lookup else { return nil }
+        return DomainLookup.domain(from: url.path().trimmingCharacters(in: CharacterSet(charactersIn: "/")))
+    }
+
+    /// Adresin tanınan bölümü.
+    static func clean(_ url: URL) -> URL? { domain(url).map(lookupURL) ?? Self(url)?.url }
+    static func title(_ url: URL) -> String? { domain(url).map { "\($0) sorgusu" } ?? Self(url)?.title }
+
     var title: String {
         switch self {
         case .history: "Geçmiş"
         case .downloads: "İndirilenler"
+        case .lookup: "Alan Adı Sorgula"
         }
     }
 
@@ -24,6 +37,7 @@ enum InternalPage: String, CaseIterable {
         switch self {
         case .history: "clock"
         case .downloads: "arrow.down.circle"
+        case .lookup: "network"
         }
     }
 }
@@ -46,6 +60,7 @@ struct PageSearchField: View {
 
 struct InternalPageView: View {
     let page: InternalPage
+    let tab: Tab
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -54,6 +69,7 @@ struct InternalPageView: View {
             switch page {
             case .history: HistoryPage()
             case .downloads: DownloadsPage()
+            case .lookup: LookupPage(tab: tab, domain: InternalPage.domain(tab.url))
             }
         }
         .controlSize(.large)
@@ -99,6 +115,7 @@ struct MainMenuItems: View {
         Button("Sayfada Bul…", systemImage: "text.magnifyingglass") { DispatchQueue.main.async { browser.startFind() } }
             .disabled(tab.webView == nil)
         Button("Komut Paleti…", systemImage: "command") { browser.showsPalette = true }
+        Button("Alan Adı Sorgula", systemImage: "network") { browser.lookUpActiveSite() }
         Divider()
         Button("Ayarlar…", systemImage: "gearshape") { manager.showSettings() }
     }

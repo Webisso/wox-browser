@@ -40,16 +40,9 @@ struct ContentView: View {
                 DeviceStage(tab: tab)
             }
             if let failure = tab.failure {
-                ContentUnavailableView {
-                    Label("Sayfa açılamadı", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text(failure.message)
-                } actions: {
-                    Button("Yeniden Dene") { tab.reload() }
-                }
-                .background(Color(nsColor: .windowBackgroundColor))
+                ErrorPage(tab: tab, failure: failure, browser: browser)
             } else if let page = tab.internalPage {
-                InternalPageView(page: page)
+                InternalPageView(page: page, tab: tab)
             } else if tab.url == nil, tab.webView == nil {
                 if browser.settings.values.newTab == .blank {
                     Color(nsColor: .windowBackgroundColor)

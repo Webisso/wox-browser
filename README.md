@@ -63,3 +63,6 @@ Renk seçici, yazı tipi bilgisi, cetvel, form doldurma ve reklam engelleme Ara�
 | `InternalPage.swift` | Sekmede açılan kendi sayfalarımız ve ayarlar menüsü |
 | `Support/ikon/` | Logonun çizimi; değişince `olustur.sh` çalıştırılır |
 | `TabGroups.swift` | Sekme grupları: kurallar, şerit yerleşimi, başlık ve menüler |
+| `ErrorPage.swift` | Açılamayan sayfaların açıklamalı ekranı |
+| `SiteSecurity.swift` | Kilit, sertifika okuma ve site bilgisi penceresi |
+| `DomainLookup.swift`, `LookupPage.swift` | `wox://sorgu`: DNS (dig), yönlendirme (curl), WHOIS (whois, olmazsa RDAP) |
