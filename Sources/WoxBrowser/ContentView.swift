@@ -60,5 +60,8 @@ struct ContentView: View {
         .overlay(alignment: .topTrailing) {
             if browser.isFinding { FindBar(browser: browser) }
         }
+        .overlay(alignment: .bottomTrailing) {
+            if let result = browser.toolResult { ToolResultView(browser: browser, result: result) }
+        }
     }
 }

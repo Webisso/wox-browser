@@ -186,12 +186,19 @@ enum PaletteItems {
                 command("Bu Sitenin Çerezlerini Sil…", "trash") { SiteData.confirmAndDelete(.cookies, in: b) },
                 command("Bu Sitenin Bütün Verisini Sil…", "trash") { SiteData.confirmAndDelete(.everything, in: b) },
                 command("Sayfayı Yer İşaretlerine Ekle", "star", "⌘D") { b.bookmarkActivePage() },
+                command("Ekran Görüntüsü: Görünen Alan", "camera") { b.capture(.visible) },
+                command("Ekran Görüntüsü: Tam Sayfa", "camera", "⇧⌘S") { b.capture(.fullPage) },
+                command("Ekran Görüntüsü: Öğe Seç", "camera.viewfinder", "⌥⌘S") { DispatchQueue.main.async { b.capture(.element) } },
+                command("Renk Seç", "eyedropper") { b.pickColor() },
+                command("Yazı Tipi Bilgisi", "textformat") { DispatchQueue.main.async { b.showOverlay(.font) } },
+                command("Cetvel", "ruler") { DispatchQueue.main.async { b.showOverlay(.ruler) } },
+                command("Formu Örnek Bilgilerle Doldur", "square.and.pencil") { b.fillForm() },
                 command("Web Denetçisi", "hammer", "⌥⌘I") { if let w = b.active.webView { Inspector.toggle(for: w) } },
             ]
         }
         list += [
             command("Yer İşareti Çubuğunu Göster/Gizle", "menubar.rectangle", "⇧⌘B") { b.settings.values.showsBookmarkBar.toggle() },
-            command("Sayfaları Karart (Aç/Kapat)", "moon", "⌥⌘D") { b.settings.values.darkPages.toggle() },
+            command("Sayfaları Karart (Aç/Kapat)", "moon", "⇧⌘D") { b.settings.values.darkPages.toggle() },
             command("Geçmişi Göster", "clock", "⌘Y") { m.showLibrary(.history) },
             command("İndirilenler", "arrow.down.circle", "⌥⌘L") { m.showLibrary(.downloads) },
             command("Çerez Yöneticisi", "circle.grid.2x2") { m.showLibrary(.cookies) },

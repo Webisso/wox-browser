@@ -21,6 +21,8 @@ final class Browser {
     let isTemporary: Bool
     @ObservationIgnored let configuration: WKWebViewConfiguration
     var showsPalette = false
+    /// Sayfa araçlarının (ekran görüntüsü, renk…) gösterilen sonucu.
+    var toolResult: ToolResult?
 
     // Sayfada bul
     private(set) var isFinding = false
