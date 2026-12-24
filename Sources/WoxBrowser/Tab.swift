@@ -71,6 +71,7 @@ final class Tab: Identifiable {
         }
         if internalPage != nil { title = "" }
         self.url = url
+        if PageProblem.isBlockedPort(url) { return portBlocked(url) }
         failure = nil
         if webView == nil {
             guard let browser else { return }
@@ -156,6 +157,9 @@ final class Tab: Identifiable {
         let on = CopyUnlock.applies(to: url, browser.settings.values)
         for w in [webView].compactMap(\.self) + mirrors.map(\.webView) { CopyUnlock.set(on, in: w) }
     }
+
+    /// Tarayıcının kendi sayfası sekmedeki adını değiştirir.
+    func rename(_ title: String) { if internalPage != nil { self.title = title } }
 
     // MARK: Ekran boyutları
 
@@ -372,11 +376,24 @@ final class Tab: Identifiable {
         url = failedURL
     }
 
+    /// macOS 26 bu adreslerde hata bildirmeden boş sayfa açıyor; WebKit'e hiç sormadan açıklama gösterilir.
+    func portBlocked(_ url: URL) {
+        stop()
+        self.url = url
+        failure = Failure(url: url, problem: .blockedPort, code: "WebKitErrorDomain 103")
+    }
+
     /// Site hata kodunu boş bir sayfayla gönderdi; beyaz ekran yerine açıklama göster.
     func emptyResponse(_ status: Int) { failure = Failure(url: url, problem: .http(status), code: "HTTP \(status)") }
 
     func pageFinished() {
         guard let webView, let page = webView.url, let browser else { return }
+        // Geri dönünce adres ve başlık haberi her macOS sürümünde gelmiyor; aynalar geride kalmasın.
+        if failure == nil {
+            if url != page { url = page }
+            if let t = webView.title, !t.isEmpty, t != title { title = t }
+            syncMirrors()
+        }
         if skipsNextVisit { skipsNextVisit = false } else { browser.recordVisit(page, title: webView.title ?? "") }
         Task {
             let found = try? await webView.callAsyncJavaScript(PageWatch.iconURL, contentWorld: PageWatch.world) as? String

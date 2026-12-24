@@ -2,6 +2,18 @@
 
 Bu dosyadaki her bölüm, o sürümün GitHub sayfasında ve uygulamadaki güncelleme penceresinde gösterilir.
 
+## 1.1.0
+
+### Claude ile sohbet
+- Sağ üstteki yıldızlarla açılan yan panel (⌥⌘A) ve sekmede sohbet
+- Model seçimi, eski sohbetler ve arama
+- Ayarlar › Claude: API anahtarını dene ve kaydet, istersen profile özel anahtar gir
+
+### Düzeltmeler
+- macOS 26: engellenen portlarda boş sayfa yerine açıklama
+- macOS 26: karanlık modda tam sayfa ekran görüntüsünün altı da koyu
+- Ekran boyutlarında geri gidince bütün boyutların birlikte dönmesi
+
 ## 1.0.0
 
 İlk yayın.

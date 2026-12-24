@@ -109,6 +109,9 @@ Bir adım tutmazsa eski sürüme dokunulmaz. Uygulama Developer ID ile imzalı o
 | `QRCode.swift` | Sayfanın QR kodu (PNG, SVG) |
 | `BookmarkDrag.swift` | Yer işaretlerini sürükleme ve klasör listesi |
 | `StartPage.swift`, `StartDesign.swift` | Yeni sekme sayfası, favori kartları ve tasarım kutusu |
+| `ClaudeAPI.swift` | Claude API istemcisi: modeller ve akışlı yanıt |
+| `ClaudeAccount.swift`, `ClaudeSettings.swift` | API anahtarları (Anahtar Zinciri) ve ayarları |
+| `ChatStore.swift`, `ChatView.swift`, `Markdown.swift` | Sohbetler, yan panel, `wox://sohbet` ve biçimli metin |
 | `AboutView.swift` | Hakkında penceresi |
 | `Updater.swift`, `UpdateView.swift` | Uygulama içi güncelleme ve pencereleri |
 | `scripts/`, `.github/`, `Casks/` | Sürüm çıkarma, otomasyon ve Homebrew tarifi |

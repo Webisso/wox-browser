@@ -29,6 +29,11 @@
 - **Yer işaretleri:** Sürükleyerek sırala, klasöre koy. Safari'den aktarabilirsin.
 - **Sana göre yeni sekme:** Rengini, kartlarını ve favorilerini kendin seç.
 
+**Claude ile sohbet** (sağ üstteki yıldızlar)
+- Sayfanın yanında açılan panelde ya da ayrı sekmede sohbet et, modelini seç.
+- Kendi Claude API anahtarını kullanırsın: Ayarlar › Claude. İstersen her profile ayrı anahtar ver.
+- Eski sohbetlerin Mac'inde saklanır, arayıp devam edebilirsin.
+
 **Elinin altındaki araçlar** (sağ üstteki sihirli değnek)
 - Reklam ve izleyici engelleme, sayfa karartma
 - Görünen alanın, tüm sayfanın ya da tek bir öğenin ekran görüntüsü
@@ -85,6 +90,7 @@ Kendin bakmak istersen **WoxBrowser › WoxBrowser Hakkında** penceresindeki **
 | ⌘T, ⌘W | Sekme aç, kapat |
 | ⌘L | Adres çubuğuna git |
 | ⌘D | Sayfayı yer işaretlerine ekle |
+| ⌥⌘A | Claude panelini aç veya kapat |
 | ⇧⌘N | Geçici pencere |
 | ⇧⌘S | Tüm sayfanın ekran görüntüsü |
 | ⇧⌘D | Sayfaları karart |
@@ -93,7 +99,7 @@ Kendin bakmak istersen **WoxBrowser › WoxBrowser Hakkında** penceresindeki **
 ## Sık sorulanlar
 
 **Verilerim nereye gidiyor?**
-Geçmişin, yer işaretlerin ve ayarların Mac'inde kalır; hesap açman gerekmez. Uygulama açılışta yeni sürüm için GitHub'a bakar. Alan adı sorgusunu kullanırsan sorguladığın ad, sonucu veren servislere gönderilir.
+Geçmişin, yer işaretlerin ve ayarların Mac'inde kalır; hesap açman gerekmez. Uygulama açılışta yeni sürüm için GitHub'a bakar. Alan adı sorgusunu kullanırsan sorguladığın ad, sonucu veren servislere gönderilir. Claude sohbetinde yazdıkların Anthropic'e gider; açık sayfaların gönderilmez. API anahtarın macOS Anahtar Zinciri'nde durur.
 
 **Chrome eklentileri çalışır mı?**
 Hayır. En çok aranan araçlar içinde geliyor.

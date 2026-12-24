@@ -20,7 +20,7 @@ struct ContentView: View {
             .background(color ?? Color(nsColor: .windowBackgroundColor))
             // Yazılar profil renginin üzerinde her zaman okunsun.
             .environment(\.colorScheme, color.map { $0.needsLightText ? .dark : .light } ?? systemScheme)
-            page
+            ChatSplit { page }
         }
         .overlay { if browser.showsPalette { CommandPalette() } }
         .ignoresSafeArea(edges: .top)

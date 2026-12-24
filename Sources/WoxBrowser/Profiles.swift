@@ -38,6 +38,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     @ObservationIgnored private var aboutWindow: NSWindow?
     let localServers = LocalServers()
     let updater: Updater
+    let claude: ClaudeAccount
 
     @ObservationIgnored private var openIDs: [Profile.ID] = []
     @ObservationIgnored private(set) var toRemove: [Profile.ID] = []
@@ -48,11 +49,12 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     @ObservationIgnored private var libraryWindow: NSWindow?
     @ObservationIgnored private var libraryID: Profile.ID?
 
-    init(root: URL) {
+    init(root: URL, vault: KeyVault? = nil) {
         self.root = root
         settings = AppSettings(file: JSONFile(url: root.appending(path: "ayarlar.json")))
         blocker = ContentBlocker(settings: settings)
         updater = Updater(settings: settings)
+        claude = ClaudeAccount(vault: vault ?? KeychainVault(root: root))
         file = JSONFile(url: root.appending(path: "profiller.json"))
         super.init()
         if let saved = file.load(), !saved.profiles.isEmpty {
@@ -108,7 +110,8 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     func browser(for id: Profile.ID) -> Browser {
         if let b = browsers[id] { return b }
         if temporary.contains(where: { $0.id == id }) {
-            let b = Browser(settings: settings, isTemporary: true)   // depo yalnızca bellekte
+            let b = Browser(settings: settings, isTemporary: true,     // depo yalnızca bellekte
+                            chats: ChatStore(account: claude, settings: settings))
             blocker.attach(b.configuration.userContentController)
             browsers[id] = b
             return b
@@ -126,6 +129,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             zoomFile: JSONFile(url: dir.appending(path: "yakinlastirma.json")),
             start: StartStore(file: JSONFile(url: dir.appending(path: "yeni-sekme.json")),
                               favorites: BookmarkStore(file: JSONFile(url: dir.appending(path: "favoriler.json")))),
+            chats: ChatStore(folder: dir.appending(path: "sohbetler"), account: claude, profile: id, settings: settings),
             configuration: configuration
         )
         if settings.values.historyDays > 0 { b.history.removeOlder(than: .now - Double(settings.values.historyDays) * 86400) }
@@ -158,7 +162,12 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         Task { await blocker.refresh() }
     }
 
-    func saveSessions() { browsers.values.forEach { $0.saveSession() } }
+    func saveSessions() {
+        browsers.values.forEach {
+            $0.saveSession()
+            $0.chats.stopAll()
+        }
+    }
 
     // MARK: Düzenleme
 
@@ -191,6 +200,8 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         if FileManager.default.fileExists(atPath: dir.path) {
             try? FileManager.default.trashItem(at: dir, resultingItemURL: nil)
         }
+
+        await claude.remove(for: id)
 
         // İçerik hemen silinir; bu, depo kullanımdayken de çalışır.
         let store = Self.dataStore(id)

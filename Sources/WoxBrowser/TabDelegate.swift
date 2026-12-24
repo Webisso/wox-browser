@@ -68,6 +68,10 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
             tab?.browser?.newTab(url: url, select: false)
             return .cancel
         }
+        if !isMirror, action.targetFrame?.isMainFrame == true, PageProblem.isBlockedPort(url) {
+            tab?.portBlocked(url)
+            return .cancel
+        }
         // Aynada tıklanan bağlantı bütün boyutlarda açılsın.
         if isMirror, action.navigationType == .linkActivated, action.targetFrame?.isMainFrame == true {
             tab?.load(url)

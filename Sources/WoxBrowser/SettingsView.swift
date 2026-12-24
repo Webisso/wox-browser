@@ -2,7 +2,7 @@ import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
     case general = "Genel", appearance = "Görünüm", tabs = "Sekmeler", bookmarks = "Yer İşaretleri", profiles = "Profiller",
-         developer = "Geliştirici"
+         claude = "Claude", developer = "Geliştirici"
     var id: Self { self }
 
     var symbol: String {
@@ -12,6 +12,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .tabs: "square.on.square"
         case .bookmarks: "star"
         case .profiles: "person.2"
+        case .claude: "sparkles"
         case .developer: "hammer"
         }
     }
@@ -36,6 +37,7 @@ struct SettingsView: View {
                 case .tabs: TabSettings(settings: settings)
                 case .bookmarks: BookmarkSettings()
                 case .profiles: ProfileSettings()
+                case .claude: ClaudeSettings()
                 case .developer: DeveloperSettings(settings: settings)
                 }
             }

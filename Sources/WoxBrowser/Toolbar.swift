@@ -75,6 +75,8 @@ struct Toolbar: View {
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
             .help("Ayarlar ve diğer seçenekler")
             .accessibilityLabel("Ayarlar ve diğer seçenekler")
+
+            IconButton("sparkles", browser.showsChat ? "Claude panelini kapat" : "Claude ile sohbet et", selected: browser.showsChat) { browser.showsChat.toggle() }
         }
         .padding(.horizontal, 8)
         .frame(height: 40)
@@ -137,13 +139,15 @@ struct IconButton: View {
     let symbol: String
     let label: String
     let enabled: Bool
+    let selected: Bool
     let action: () -> Void
     @State private var hovering = false
 
-    init(_ symbol: String, _ label: String, enabled: Bool = true, action: @escaping () -> Void) {
+    init(_ symbol: String, _ label: String, enabled: Bool = true, selected: Bool = false, action: @escaping () -> Void) {
         self.symbol = symbol
         self.label = label
         self.enabled = enabled
+        self.selected = selected
         self.action = action
     }
 
@@ -152,7 +156,7 @@ struct IconButton: View {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .medium))
                 .frame(width: 28, height: 28)
-                .background(.quaternary.opacity(hovering && enabled ? 1 : 0), in: .circle)
+                .background(.quaternary.opacity((hovering && enabled) || selected ? 1 : 0), in: .circle)
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Tarayıcının kendi sayfaları; web sayfası gibi sekmede açılır.
 enum InternalPage: String, CaseIterable {
-    case history = "gecmis", downloads = "indirilenler", lookup = "sorgu"
+    case history = "gecmis", downloads = "indirilenler", lookup = "sorgu", chat = "sohbet"
 
     static let scheme = "wox"
 
@@ -21,8 +21,16 @@ enum InternalPage: String, CaseIterable {
         return DomainLookup.domain(from: url.path().trimmingCharacters(in: CharacterSet(charactersIn: "/")))
     }
 
+    static func chatURL(_ id: UUID) -> URL { chat.url.appending(path: id.uuidString.lowercased()) }
+
+    /// Sohbet sayfasının adresindeki sohbet.
+    static func chatID(_ url: URL?) -> UUID? {
+        guard let url, Self(url) == .chat else { return nil }
+        return UUID(uuidString: url.lastPathComponent)
+    }
+
     /// Adresin tanınan bölümü.
-    static func clean(_ url: URL) -> URL? { domain(url).map(lookupURL) ?? Self(url)?.url }
+    static func clean(_ url: URL) -> URL? { domain(url).map(lookupURL) ?? chatID(url).map(chatURL) ?? Self(url)?.url }
     static func title(_ url: URL) -> String? { domain(url).map { "\($0) sorgusu" } ?? Self(url)?.title }
 
     var title: String {
@@ -30,6 +38,7 @@ enum InternalPage: String, CaseIterable {
         case .history: "Geçmiş"
         case .downloads: "İndirilenler"
         case .lookup: "Alan Adı Sorgula"
+        case .chat: "Claude Sohbeti"
         }
     }
 
@@ -38,6 +47,7 @@ enum InternalPage: String, CaseIterable {
         case .history: "clock"
         case .downloads: "arrow.down.circle"
         case .lookup: "network"
+        case .chat: "sparkles"
         }
     }
 }
@@ -63,6 +73,10 @@ struct InternalPageView: View {
     let tab: Tab
 
     var body: some View {
+        if page == .chat { ChatPage(tab: tab) } else { framed }
+    }
+
+    private var framed: some View {
         VStack(alignment: .leading, spacing: 0) {
             Label(page.title, systemImage: page.symbol)
                 .font(.system(size: 28, weight: .bold)).padding(.horizontal, 16).padding(.top, 40).padding(.bottom, 18)
@@ -70,6 +84,7 @@ struct InternalPageView: View {
             case .history: HistoryPage()
             case .downloads: DownloadsPage()
             case .lookup: LookupPage(tab: tab, domain: InternalPage.domain(tab.url))
+            case .chat: EmptyView()
             }
         }
         .controlSize(.large)
@@ -114,6 +129,7 @@ struct MainMenuItems: View {
         .disabled(tab.webView == nil)
         Button("Sayfada Bul…", systemImage: "text.magnifyingglass") { DispatchQueue.main.async { browser.startFind() } }
             .disabled(tab.webView == nil)
+        Button(browser.showsChat ? "Claude Panelini Kapat" : "Claude ile Sohbet", systemImage: "sparkles") { browser.showsChat.toggle() }
         Button("Komut Paleti…", systemImage: "command") { browser.showsPalette = true }
         Button("Alan Adı Sorgula", systemImage: "network") { browser.lookUpActiveSite() }
         Divider()

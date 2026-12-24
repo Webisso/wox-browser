@@ -69,6 +69,9 @@ struct Preferences: Codable, Equatable {
     var savesHistory = true
     /// Açılışta yeni sürüm var mı diye bakılır.
     var checksForUpdates = true
+    /// Yeni sohbetlerin modeli; son seçilen hatırlanır.
+    var chatModel = ClaudeModel.standard.id
+    var chatWidth = 380.0
     /// Kullanıcının atladığı sürüm; açılışta bir daha sorulmaz.
     var skippedVersion = ""
     /// 0: süresiz
@@ -108,6 +111,8 @@ struct Preferences: Codable, Equatable {
         savesHistory = read(.savesHistory, savesHistory)
         checksForUpdates = read(.checksForUpdates, checksForUpdates)
         skippedVersion = read(.skippedVersion, skippedVersion)
+        chatModel = read(.chatModel, chatModel)
+        chatWidth = read(.chatWidth, chatWidth)
         historyDays = read(.historyDays, historyDays)
         showsEnvironment = read(.showsEnvironment, showsEnvironment)
         environments = read(.environments, environments)

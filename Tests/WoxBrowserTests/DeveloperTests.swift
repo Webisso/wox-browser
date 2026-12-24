@@ -26,7 +26,7 @@ import Testing
         let dir = try Site([:])
         let file = JSONFile<[String: Double]>(url: dir["z.json"])
         let b = Browser(zoomFile: file)
-        let one = URL(string: "http://127.0.0.1:1/a")!, two = URL(string: "http://localhost:1/")!
+        let one = URL(string: "http://127.0.0.1:59998/a")!, two = URL(string: "http://localhost:59998/")!
         b.active.load(one); b.zoom(1); b.zoom(1)
         #expect(b.active.webView?.pageZoom == 1.25)
         #expect(b.newTab(url: one).webView?.pageZoom == 1.25)

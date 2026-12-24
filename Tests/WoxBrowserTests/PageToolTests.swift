@@ -48,6 +48,16 @@ import Testing
         #expect(color(try await Screenshot.fullPage(w), 0.5, 0.9).redComponent < 0.2)
     }
 
+    /// Bazı macOS sürümlerinde PDF'te sayfanın zemini yok.
+    @Test func emptyPDFUsesPageColor() throws {
+        let data = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: 100, height: 100)
+        let c = try #require(CGDataConsumer(data: data).flatMap { CGContext(consumer: $0, mediaBox: &box, nil) })
+        c.beginPDFPage(nil); c.endPDFPage(); c.closePDF()
+        #expect(color(try Screenshot.render(data as Data, background: .black), 0.5, 0.9).redComponent < 0.1)
+        #expect(color(try Screenshot.render(data as Data), 0.5, 0.9).redComponent > 0.9)
+    }
+
     @Test func overlayTools() async throws {
         let (_, w) = try await open("<body style='margin:0'><button id=d onclick='window.basildi=1' style='position:absolute;left:50px;top:60px;width:200px;height:40px;font:italic 700 18px/24px Georgia;color:#ff0000;letter-spacing:1px'>x</button><div style='position:absolute;left:400px;top:60px;width:100px;height:40px'></div>")
         let click = "document.getElementById('wox-overlay').dispatchEvent(new MouseEvent('click',{clientX:100,clientY:80,bubbles:true}))"

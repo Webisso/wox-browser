@@ -26,6 +26,9 @@ final class Browser {
     let start: StartStore
     @ObservationIgnored let configuration: WKWebViewConfiguration
     var showsPalette = false
+    /// Sayfanın sağında açılan Claude paneli.
+    var showsChat = false
+    let chats: ChatStore
     /// Kilide tıklayınca açılan bağlantı ve sertifika penceresi.
     var showsSiteInfo = false
     @ObservationIgnored private var lookups: [String: DomainLookup] = [:]
@@ -51,7 +54,7 @@ final class Browser {
     init(sessionFile: JSONFile<Session>? = nil, bookmarks: BookmarkStore = BookmarkStore(),
          favicons: FaviconStore = FaviconStore(), settings: AppSettings = AppSettings(), isTemporary: Bool = false,
          history: HistoryStore = HistoryStore(), downloads: DownloadStore? = nil,
-         zoomFile: JSONFile<[String: Double]>? = nil, start: StartStore = StartStore(),
+         zoomFile: JSONFile<[String: Double]>? = nil, start: StartStore = StartStore(), chats: ChatStore? = nil,
          configuration: WKWebViewConfiguration = WebEngine.makeConfiguration(store: .nonPersistent())) {
         self.bookmarks = bookmarks
         self.favicons = favicons
@@ -62,6 +65,7 @@ final class Browser {
         self.configuration = configuration
         self.zoomFile = zoomFile
         self.start = start
+        self.chats = chats ?? ChatStore(settings: settings)
         zooms = zoomFile?.load() ?? [:]
         self.sessionFile = sessionFile
         let saved = settings.values.launch == .restore ? sessionFile?.load() : nil
@@ -132,6 +136,17 @@ final class Browser {
         let tab = Tab()
         insert(tab, select: false, inGroup: false)
         tab.load(page.url)
+        select(tab)
+    }
+
+    /// Sohbeti sekmede açar; zaten açıksa o sekmeye geçer.
+    func showChat(_ id: Conversation.ID) {
+        let url = InternalPage.chatURL(id)
+        if let open = tabs.first(where: { $0.url == url }) { return select(open) }
+        if active.url == nil, active.webView == nil { return active.load(url) }
+        let tab = Tab()
+        insert(tab, select: false, inGroup: false)
+        tab.load(url)
         select(tab)
     }
 
@@ -232,6 +247,7 @@ final class Browser {
         if saving { saveSession() } else { pendingSave?.cancel() }
         isShutDown = true
         downloads.cancelAll()
+        chats.stopAll()
         for tab in tabs { tab.discardWebView() }
     }
 

@@ -73,6 +73,10 @@ struct BrowserCommands: Commands {
             Button("Yerel Depo") { manager.showLibrary(.storage) }.disabled(browser == nil)
         }
         CommandMenu("Araçlar") {
+            Button(browser?.showsChat == true ? "Claude Panelini Kapat" : "Claude ile Sohbet") { browser?.showsChat.toggle() }
+                .keyboardShortcut("a", modifiers: [.command, .option]).disabled(browser == nil)
+            Button("Yeni Claude Sohbeti Sekmesi") { if let browser { browser.showChat(browser.chats.new().id) } }.disabled(browser == nil)
+            Divider()
             PageToolsMenuItems(browser: browser, manager: manager, hasShortcuts: true)
         }
         CommandMenu("Geliştirici") {

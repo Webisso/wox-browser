@@ -36,6 +36,17 @@ import Testing
         #expect(t.url?.lastPathComponent == "bir.html")
     }
 
+    @Test func blockedPortFromLink() async throws {
+        let s = try Site(["p.html": "<title>P</title><a id=l href='http://127.0.0.1:6000/x'>x</a>"])
+        let b = Browser(); let t = b.active
+        t.load(s["p.html"])
+        try await eventually("sayfa") { t.title == "P" && !t.isLoading }
+        _ = try await t.webView!.evaluateJavaScript("document.getElementById('l').click()")
+        try await eventually("engellendi") { t.failure?.problem == .blockedPort }
+        #expect(t.url?.port == 6000 && t.canGoBack)
+        #expect(!PageProblem.isBlockedPort(URL(string: "http://localhost:3000")!) && !PageProblem.isBlockedPort(URL(string: "https://a.com")!))
+    }
+
     @Test func addressFieldKeyboard() async throws {
         let b = Browser(); let w = host(b)
         let f = try #require(find(AddressField.Field.self, in: w.contentView))

@@ -27,7 +27,8 @@ enum Screenshot {
     static func fullPage(_ webView: WKWebView, width: CGFloat? = nil) async throws -> NSImage {
         try await loadLazyImages(webView)
         let data = try await webView.pdf(configuration: WKPDFConfiguration())
-        return try render(data, width: width)
+        // Bazı macOS sürümleri sayfanın zeminini PDF'e koymuyor; boş kalan yer sayfanın kendi rengiyle dolar.
+        return try render(data, width: width, background: webView.underPageBackgroundColor)
     }
 
     /// `rect`: sayfanın görünen kısmına göre öğenin yeri. Ekrana sığmayan öğe tam sayfadan kesilir.
@@ -58,7 +59,7 @@ enum Screenshot {
             """, contentWorld: PageWatch.world)
     }
 
-    static func render(_ pdf: Data, width wanted: CGFloat? = nil) throws -> NSImage {
+    static func render(_ pdf: Data, width wanted: CGFloat? = nil, background: NSColor = .white) throws -> NSImage {
         guard let doc = PDFDocument(data: pdf), doc.pageCount > 0 else { throw Failure.failed }
         // Çok uzun sayfalar birden fazla PDF sayfasına bölünebilir; alt alta birleştirilir.
         let pages = (0..<doc.pageCount).compactMap(doc.page(at:))
@@ -73,7 +74,12 @@ enum Screenshot {
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw Failure.tooLarge }
         context.setFillColor(.white)
-        context.fill(CGRect(x: 0, y: 0, width: context.width, height: context.height))
+        let all = CGRect(x: 0, y: 0, width: context.width, height: context.height)
+        context.fill(all)
+        if let color = background.usingColorSpace(.sRGB) {
+            context.setFillColor(color.cgColor)
+            context.fill(all)
+        }
         context.scaleBy(x: scale, y: scale)
         var top = height
         for (page, size) in zip(pages, sizes) {
