@@ -49,17 +49,18 @@ struct HistoryPage: View {
     var body: some View {
         let days = Dictionary(grouping: visits) { Calendar.current.startOfDay(for: $0.date) }
         VStack(spacing: 0) {
-            HStack {
-                TextField("Geçmişte ara", text: $query).textFieldStyle(.roundedBorder)
+            HStack(spacing: 12) {
+                PageSearchField(prompt: "Geçmişte ara", text: $query)
                 Button("Seçilenleri Sil") { browser.history.delete(selection); selection = [] }.disabled(selection.isEmpty)
                 Button("Temizle…") { isAsking = true }
             }
-            .padding(12)
-            Divider()
+            .padding(.horizontal, 16).padding(.bottom, 20)
             List(selection: $selection) {
                 ForEach(days.keys.sorted(by: >), id: \.self) { day in
-                    Section(Self.name(of: day)) {
+                    Section {
                         ForEach(days[day] ?? []) { row($0) }
+                    } header: {
+                        Text(Self.name(of: day)).font(.system(size: 15, weight: .semibold)).padding(.vertical, 10)
                     }
                 }
                 if visits.count == limit { Button("Daha eskileri göster") { limit += 500 } }
@@ -83,15 +84,19 @@ struct HistoryPage: View {
     }
 
     private func row(_ v: HistoryStore.Visit) -> some View {
-        HStack(spacing: 10) {
-            Text(v.date, format: Self.clock).font(.system(size: 11)).monospacedDigit()
-                .foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
-            SiteIcon(url: v.url, title: v.title)
-            Button(v.title.isEmpty ? v.url.absoluteString : v.title) { open(v.url) }
-                .buttonStyle(.link).foregroundStyle(.primary).lineLimit(1).layoutPriority(1)
-            Text(v.url.host(percentEncoded: false) ?? "").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-            Spacer()
+        HStack(spacing: 18) {
+            Text(v.date, format: Self.clock).font(.system(size: 13)).monospacedDigit()
+                .foregroundStyle(.secondary).frame(width: 44, alignment: .leading)
+            SiteIcon(url: v.url, title: v.title, size: 24)
+            VStack(alignment: .leading, spacing: 4) {
+                Button(v.title.isEmpty ? v.url.absoluteString : v.title) { open(v.url) }
+                    .buttonStyle(.link).foregroundStyle(.primary).font(.system(size: 15)).lineLimit(1)
+                Text(v.url.host(percentEncoded: false) ?? "").font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
         }
+        .padding(.vertical, 10)
+        .listRowSeparator(.hidden)
         .tag(v.id)
         .help(v.url.absoluteString)
         .contextMenu {
@@ -123,21 +128,22 @@ struct DownloadsPage: View {
         let store = browser.downloads
         let items = query.isEmpty ? store.items : store.items.filter { PaletteSearch.fold($0.record.name).contains(PaletteSearch.fold(query)) }
         VStack(spacing: 0) {
-            HStack {
-                TextField("İndirilenlerde ara", text: $query).textFieldStyle(.roundedBorder)
+            HStack(spacing: 12) {
+                PageSearchField(prompt: "İndirilenlerde ara", text: $query)
                 Button("Klasörü Aç") { NSWorkspace.shared.open(DownloadStore.folder(browser.settings)) }
                 Button("Listeyi Temizle") { store.clearFinished() }
                     .disabled(store.items.allSatisfy(\.isRunning))
                     .help("Dosyalar silinmez")
             }
-            .padding(12)
-            Divider()
+            .padding(.horizontal, 16).padding(.bottom, 20)
             List(items) { item in
-                HStack {
-                    DownloadRow(item: item, browser: browser)
+                HStack(spacing: 18) {
+                    DownloadRow(item: item, browser: browser, isRoomy: true)
                     Text(item.record.date.formatted(.dateTime.day().month().locale(Locale(identifier: "tr"))) + " " + item.record.date.formatted(HistoryPage.clock))
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
                 }
+                .padding(.vertical, 8)
+                .listRowSeparator(.hidden)
             }
             .scrollContentBackground(.hidden)
             .overlay { if items.isEmpty { ContentUnavailableView("İndirme yok", systemImage: "arrow.down.circle") } }

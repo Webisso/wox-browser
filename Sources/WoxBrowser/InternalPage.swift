@@ -28,19 +28,37 @@ enum InternalPage: String, CaseIterable {
     }
 }
 
+/// Geçmiş ve indirilenlerin arama kutusu.
+struct PageSearchField: View {
+    let prompt: String
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField(prompt, text: $text).textFieldStyle(.plain)
+        }
+        .font(.system(size: 14))
+        .padding(.horizontal, 14).frame(height: 36)
+        .background(.quaternary.opacity(0.6), in: .capsule)
+    }
+}
+
 struct InternalPageView: View {
     let page: InternalPage
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Label(page.title, systemImage: page.symbol)
-                .font(.system(size: 24, weight: .bold)).padding(.horizontal, 14).padding(.top, 28).padding(.bottom, 8)
+                .font(.system(size: 28, weight: .bold)).padding(.horizontal, 16).padding(.top, 40).padding(.bottom, 18)
             switch page {
             case .history: HistoryPage()
             case .downloads: DownloadsPage()
             }
         }
-        .frame(maxWidth: 900)
+        .controlSize(.large)
+        .frame(maxWidth: 1080)
+        .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
     }

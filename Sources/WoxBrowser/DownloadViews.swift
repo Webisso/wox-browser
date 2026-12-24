@@ -43,14 +43,16 @@ struct DownloadsButton: View {
 struct DownloadRow: View {
     let item: DownloadItem
     let browser: Browser
+    /// Tam sayfada daha büyük ve aralıklı.
+    var isRoomy = false
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(nsImage: item.icon).resizable().frame(width: 28, height: 28)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.record.name).lineLimit(1).truncationMode(.middle)
+        HStack(spacing: isRoomy ? 18 : 10) {
+            Image(nsImage: item.icon).resizable().frame(width: isRoomy ? 40 : 28, height: isRoomy ? 40 : 28)
+            VStack(alignment: .leading, spacing: isRoomy ? 5 : 3) {
+                Text(item.record.name).font(.system(size: isRoomy ? 15 : 13)).lineLimit(1).truncationMode(.middle)
                 if item.isRunning { ProgressView(value: item.record.size > 0 ? item.fraction : nil).controlSize(.small) }
-                Text(item.status).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                Text(item.status).font(.system(size: isRoomy ? 13 : 11)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
             if item.isRunning {
@@ -63,7 +65,7 @@ struct DownloadRow: View {
                 }
             }
         }
-        .frame(height: 48)
+        .frame(height: isRoomy ? 56 : 48)
         .contentShape(.rect)
         .onTapGesture(count: 2) { open() }
         .contextMenu {
