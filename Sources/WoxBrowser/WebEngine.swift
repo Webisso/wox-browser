@@ -7,6 +7,8 @@ enum WebEngine {
         // Bu ek olmadan bazı siteler (ör. Google) tarayıcıyı tanımayıp eski sayfa gösteriyor.
         c.applicationNameForUserAgent = "Version/26.0 Safari/605.1.15"
         c.preferences.isElementFullscreenEnabled = true
+        // Kullanıcı tıklamadan açılmak istenen pencereleri engelle.
+        c.preferences.javaScriptCanOpenWindowsAutomatically = false
         return c
     }()
 

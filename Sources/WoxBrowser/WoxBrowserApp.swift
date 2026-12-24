@@ -11,5 +11,6 @@ struct WoxBrowserApp: App {
                 .frame(minWidth: 520, minHeight: 360)
         }
         .defaultSize(width: 1200, height: 800)
+        .commands { BrowserCommands(browser: browser) }
     }
 }

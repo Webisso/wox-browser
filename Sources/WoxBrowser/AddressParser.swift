@@ -1,0 +1,52 @@
+import Foundation
+
+/// Adres çubuğuna yazılanı ya bir adrese ya da Google aramasına çevirir.
+enum AddressParser {
+    static func url(for input: String) -> URL? {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+
+        let lower = text.lowercased()
+        if ["http://", "https://", "file://", "about:"].contains(where: lower.hasPrefix) {
+            return URL(string: text) ?? searchURL(for: text)
+        }
+        if let url = bareAddress(text) { return url }
+        return searchURL(for: text)
+    }
+
+    static func searchURL(for query: String) -> URL? {
+        // "+" ve "&" aramada anlam değiştirir; bu yüzden harf ve rakam dışını kodluyoruz.
+        let safe = CharacterSet.alphanumerics.intersection(CharacterSet(charactersIn: "\u{0}"..."\u{7F}"))
+            .union(CharacterSet(charactersIn: "-._~"))
+        guard let q = query.addingPercentEncoding(withAllowedCharacters: safe) else { return nil }
+        return URL(string: "https://www.google.com/search?q=\(q)")
+    }
+
+    /// "ornek.com/yol", "localhost:3000", "192.168.1.1" gibi şemasız adresler.
+    private static func bareAddress(_ text: String) -> URL? {
+        guard !text.contains(where: \.isWhitespace) else { return nil }
+        let hostAndPort = text.prefix { !"/?#".contains($0) }
+        guard !hostAndPort.contains("@") else { return nil }
+        let parts = hostAndPort.split(separator: ":", omittingEmptySubsequences: false)
+        guard let host = parts.first, !host.isEmpty, parts.count <= 2 else { return nil }
+
+        let hasPort = parts.count == 2
+        if hasPort, UInt16(parts[1]) == nil { return nil }
+
+        if host.lowercased() == "localhost" || isIPv4(host) || (hasPort && !host.contains(".")) {
+            return URL(string: "http://\(text)")
+        }
+
+        let labels = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard labels.count >= 2,
+              labels.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" } }),
+              let tld = labels.last, tld.count >= 2, tld.contains(where: \.isLetter)
+        else { return nil }
+        return URL(string: "https://\(text)")
+    }
+
+    private static func isIPv4(_ host: Substring) -> Bool {
+        let p = host.split(separator: ".", omittingEmptySubsequences: false)
+        return p.count == 4 && p.allSatisfy { UInt8($0) != nil }
+    }
+}
