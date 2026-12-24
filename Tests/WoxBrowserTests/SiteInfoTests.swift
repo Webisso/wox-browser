@@ -61,6 +61,21 @@ import Testing
         #expect(r.map(\.type) == ["CNAME", "A", "MX", "TXT"] && r[0].value == "cdn.b.net" && r[2].value == "10 mx1.a.com" && r[3].value == "v=spf1 ip4:1.2.3.4 ~all")
     }
 
+    @Test func subdomains() {
+        #expect(Cloudflare.contains("104.16.0.1") && Cloudflare.contains("172.71.255.255") && Cloudflare.contains("173.245.63.9"))
+        #expect(!Cloudflare.contains("172.72.0.0") && !Cloudflare.contains("104.28.0.0") && !Cloudflare.contains("8.8.8.8") && !Cloudflare.contains("a.b"))
+        #expect(SubdomainFinder.clean(["*.A.com", "a.com", "x.a.com", "X.a.com ", "kotua.com", "b.com", "u@a.com", "-x.a.com", "$(ls).a.com"], root: "a.com") == ["a.com", "x.a.com"])
+        #expect(SubdomainFinder.state(of: ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\na.com. 5 IN CNAME b.com.\nb.com. 5 IN A 1.2.3.4") == .open(["1.2.3.4"]))
+        #expect(SubdomainFinder.state(of: ";; status: NXDOMAIN") == .closed && SubdomainFinder.state(of: ";; timed out") == .unanswered)
+        func json(_ s: String) -> Subdomain.State? { SubdomainFinder.state(ofJSON: Data(s.utf8)) }
+        #expect(json(#"{"Status":0,"Answer":[{"type":5,"data":"b.com."},{"type":1,"data":"1.2.3.4"}]}"#) == .open(["1.2.3.4"]))
+        #expect(json(#"{"Status":3}"#) == .closed && json(#"{"Status":2}"#) == nil && json("<html>") == nil)
+        let list = [Subdomain(name: "b.a.com", state: .open(["104.16.0.1"])), Subdomain(name: "a.a.com", state: .closed), Subdomain(name: "a.com", state: .closed), Subdomain(name: "c.a.com", state: .open(["8.8.8.8"]))]
+        #expect(SubdomainsView.sorted(list, root: "a.com").map(\.name) == ["a.com", "b.a.com", "c.a.com", "a.a.com"])
+        #expect(list.map(\.isCloudflare) == [true, false, false, false])
+        #expect(SubdomainsView.Filter.allCases.map { f in list.count(where: f.accepts) } == [4, 1, 1, 2])
+    }
+
     @Test func redirectSteps() {
         let hops = Hop.parse("HTTP/1.1 301 Moved\r\nLocation: https://a.com/\r\nServer: nginx\r\n\r\nHTTP/2 103 \r\nlink: x\r\n\r\nHTTP/2 302 \r\nlocation: /tr\r\nstrict-transport-security: max-age=1\r\n\r\nHTTP/2 200 \r\n\r\n",
                              start: URL(string: "http://a.com/")!)

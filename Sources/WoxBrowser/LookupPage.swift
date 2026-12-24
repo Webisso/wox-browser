@@ -18,9 +18,9 @@ struct LookupPage: View {
             .padding(.horizontal, 16)
             if isInvalid { Text("Bu bir alan adına benzemiyor. Örneğin: ornek.com").foregroundStyle(.red).padding(.horizontal, 16).padding(.top, 10) }
             if let domain {
-                Result(lookup: browser.lookup(for: domain))
+                Result(lookup: browser.lookup(for: domain), browser: browser)
             } else {
-                ContentUnavailableView("Bir alan adı yaz", systemImage: "network", description: Text("DNS kayıtlarını, yönlendirmelerini ve kime kayıtlı olduğunu göstereyim."))
+                ContentUnavailableView("Bir alan adı yaz", systemImage: "network", description: Text("Alt alan adlarını, DNS kayıtlarını, yönlendirmelerini ve kime kayıtlı olduğunu göstereyim."))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -35,6 +35,7 @@ struct LookupPage: View {
 
     private struct Result: View {
         @Bindable var lookup: DomainLookup
+        let browser: Browser
 
         var body: some View {
             HStack(spacing: 12) {
@@ -49,6 +50,12 @@ struct LookupPage: View {
             ScrollView {
                 Group {
                     switch lookup.section {
+                    case .subdomains:
+                        if DomainLookup.isIP(lookup.domain) {
+                            Text("IP adresinin alt alan adı olmaz; DNS veya WHOIS bölümüne bak.").foregroundStyle(.secondary).padding(.vertical, 40)
+                        } else {
+                            SubdomainsView(finder: lookup.subdomains, browser: browser)
+                        }
                     case .dns: answer(lookup.dns) { DNSView(records: $0, domain: lookup.domain) }
                     case .redirects: answer(lookup.redirects) { HopsView(hops: $0) }
                     case .whois: answer(lookup.whois) { WhoisView(info: $0) }
@@ -57,7 +64,8 @@ struct LookupPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16).padding(.bottom, 32)
             }
-            .task(id: lookup.domain + lookup.section.rawValue) { await lookup.load(lookup.section) }
+            // Bölüm ya da sekme değişince sorgu yarıda kesilmesin.
+            .onChange(of: lookup.domain + lookup.section.rawValue, initial: true) { Task { await lookup.load(lookup.section) } }
         }
 
         @ViewBuilder private func answer<T, V: View>(_ a: DomainLookup.Answer<T>?, @ViewBuilder _ view: (T) -> V) -> some View {

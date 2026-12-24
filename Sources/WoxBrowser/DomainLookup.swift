@@ -5,10 +5,11 @@ import Observation
 @Observable
 final class DomainLookup {
     enum Section: String, CaseIterable, Identifiable {
-        case dns, redirects, whois
+        case subdomains, dns, redirects, whois
         var id: Self { self }
         var title: String {
             switch self {
+            case .subdomains: "Alt Alan Adları"
             case .dns: "DNS"
             case .redirects: "Yönlendirme"
             case .whois: "WHOIS"
@@ -16,6 +17,7 @@ final class DomainLookup {
         }
         var symbol: String {
             switch self {
+            case .subdomains: "list.bullet.indent"
             case .dns: "network"
             case .redirects: "arrow.triangle.turn.up.right.diamond"
             case .whois: "person.text.rectangle"
@@ -26,15 +28,24 @@ final class DomainLookup {
     enum Answer<T> { case loading, ready(T), failed(String) }
 
     let domain: String
-    var section = Section.dns
+    var section = Section.subdomains
+    let subdomains: SubdomainFinder
+    @ObservationIgnored private var searchedSubdomains = false
     private(set) var dns: Answer<[DNSRecord]>?
     private(set) var redirects: Answer<[Hop]>?
     private(set) var whois: Answer<Whois>?
 
-    init(domain: String) { self.domain = domain }
+    init(domain: String) {
+        self.domain = domain
+        subdomains = SubdomainFinder(root: Self.registered(domain))
+    }
 
     func load(_ section: Section, again: Bool = false) async {
         switch section {
+        case .subdomains:
+            guard again || !searchedSubdomains, !Self.isIP(domain) else { return }
+            searchedSubdomains = true
+            await subdomains.search()
         case .dns:
             guard again || dns == nil else { return }
             dns = .loading
@@ -87,13 +98,28 @@ final class DomainLookup {
         p.standardError = FileHandle.nullDevice
         p.standardInput = FileHandle.nullDevice
         try p.run()
-        let pid = p.processIdentifier
+        let pid = p.processIdentifier, reader = out.fileHandleForReading
         let killer = Task { try await Task.sleep(for: .seconds(timeout)); kill(pid, SIGTERM) }
-        let data = out.fileHandleForReading.readDataToEndOfFile()
+        // Beklerken Swift'in az sayıdaki iş parçacığını tutmasın; aynı anda onlarca sorgu olabiliyor.
+        let data = await withCheckedContinuation { c in
+            DispatchQueue.global(qos: .userInitiated).async { c.resume(returning: reader.readDataToEndOfFile()) }
+        }
         killer.cancel()
         p.waitUntilExit()
         return String(decoding: data, as: UTF8.self)
     }
+
+    /// Çerezsiz istek; program adını da göndermez.
+    static func fetch(_ url: URL, timeout: TimeInterval = 15, accept: String? = nil) async throws -> (Data, HTTPURLResponse) {
+        var r = URLRequest(url: url, timeoutInterval: timeout)
+        r.setValue("Mozilla/5.0 (Macintosh)", forHTTPHeaderField: "User-Agent")
+        if let accept { r.setValue(accept, forHTTPHeaderField: "Accept") }
+        let (data, response) = try await session.data(for: r)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        return (data, http)
+    }
+
+    private static let session = URLSession(configuration: .ephemeral)
 }
 
 struct DNSRecord: Hashable {
@@ -257,11 +283,11 @@ struct Whois {
     private static func rdap(_ domain: String) async throws -> Whois? {
         struct Bootstrap: Decodable { let services: [[[String]]] }
         let tld = domain.split(separator: ".").last.map(String.init) ?? ""
-        let (list, _) = try await URLSession.shared.data(from: URL(string: "https://data.iana.org/rdap/dns.json")!)
+        let (list, _) = try await DomainLookup.fetch(URL(string: "https://data.iana.org/rdap/dns.json")!)
         guard let service = try JSONDecoder().decode(Bootstrap.self, from: list).services.first(where: { $0.first?.contains(tld) == true }),
               let base = service.last?.first(where: { $0.hasPrefix("https://") }), let url = URL(string: base)?.appending(path: "domain/\(domain)") else { return nil }
-        let (data, response) = try await URLSession.shared.data(from: url)
-        if (response as? HTTPURLResponse)?.statusCode == 404 { return Whois(domain: domain, isRegistered: false, raw: "RDAP: kayıt yok") }
+        let (data, response) = try await DomainLookup.fetch(url)
+        if response.statusCode == 404 { return Whois(domain: domain, isRegistered: false, raw: "RDAP: kayıt yok") }
         return parseRDAP(data, domain: domain)
     }
 

@@ -140,7 +140,7 @@ final class Browser {
     }
 
     func lookUpActiveSite() {
-        if let host = active.url?.host(), active.internalPage == nil, !SiteSecurity.isLocal(host) { lookUp(host, .dns) } else { show(.lookup) }
+        if let host = active.url?.host(), active.internalPage == nil, !SiteSecurity.isLocal(host) { lookUp(host, .subdomains) } else { show(.lookup) }
     }
 
     func lookup(for domain: String) -> DomainLookup {

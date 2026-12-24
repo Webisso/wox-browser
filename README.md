@@ -65,4 +65,5 @@ Renk seçici, yazı tipi bilgisi, cetvel, form doldurma ve reklam engelleme Ara�
 | `TabGroups.swift` | Sekme grupları: kurallar, şerit yerleşimi, başlık ve menüler |
 | `ErrorPage.swift` | Açılamayan sayfaların açıklamalı ekranı |
 | `SiteSecurity.swift` | Kilit, sertifika okuma ve site bilgisi penceresi |
-| `DomainLookup.swift`, `LookupPage.swift` | `wox://sorgu`: DNS (dig), yönlendirme (curl), WHOIS (whois, olmazsa RDAP) |
+| `DomainLookup.swift`, `LookupPage.swift` | `wox://sorgu`: alt alan adları, DNS (dig), yönlendirme (curl), WHOIS (whois, olmazsa RDAP) |
+| `Subdomains.swift` | Alt alan adı bulucu ve Cloudflare kontrolü |

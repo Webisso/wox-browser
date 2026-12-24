@@ -202,7 +202,7 @@ enum PaletteItems {
             command("Sayfaları Karart (Aç/Kapat)", "moon", "⇧⌘D") { b.settings.values.darkPages.toggle() },
             command("Geçmişi Göster", "clock", "⌘Y") { b.show(.history) },
             command("İndirilenler", "arrow.down.circle", "⌥⌘L") { b.show(.downloads) },
-            command("Alan Adı Sorgula (DNS, WHOIS, yönlendirme)", "network") { b.lookUpActiveSite() },
+            command("Alan Adı Sorgula (alt alan adları, DNS, WHOIS, yönlendirme)", "network") { b.lookUpActiveSite() },
             command("Çerez Yöneticisi", "circle.grid.2x2") { m.showLibrary(.cookies) },
             command("Yerel Depo (localStorage)", "externaldrive") { m.showLibrary(.storage) },
             command("Ayarlar", "gearshape", "⌘,") { m.showSettings() },

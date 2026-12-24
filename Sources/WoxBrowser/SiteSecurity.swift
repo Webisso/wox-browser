@@ -176,7 +176,7 @@ struct SiteInfo: View {
             if !chain.isEmpty { certificate }
             if let host = tab.url?.host(), !SiteSecurity.isLocal(host) {
                 Divider()
-                HStack(spacing: 10) {
+                LazyVGrid(columns: [GridItem(spacing: 10), GridItem()], spacing: 10) {
                     ForEach(DomainLookup.Section.allCases) { section in
                         Button { browser.showsSiteInfo = false; browser.lookUp(host, section) } label: {
                             Label(section.title, systemImage: section.symbol).frame(maxWidth: .infinity)
