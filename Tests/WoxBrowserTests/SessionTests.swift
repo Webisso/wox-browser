@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import WoxBrowser
 
-@Suite struct SessionTests {
+@Suite(.timeLimit(.minutes(1))) struct SessionTests {
     let site: Site
     let file: JSONFile<Session>
     init() throws {

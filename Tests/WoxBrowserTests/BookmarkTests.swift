@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import WoxBrowser
 
-@Suite struct BookmarkTests {
+@Suite(.timeLimit(.minutes(1))) struct BookmarkTests {
     let u = URL(string: "https://example.com/a")!, v = URL(string: "https://example.com/b")!
 
     @Test func editAndPersist() throws {

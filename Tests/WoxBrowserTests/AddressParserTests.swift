@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import WoxBrowser
 
-@Suite struct AddressParserTests {
+@Suite(.timeLimit(.minutes(1))) struct AddressParserTests {
     @Test(arguments: [
         ("example.com", "https://example.com"),
         ("  example.com/a?b=c#d ", "https://example.com/a?b=c#d"),

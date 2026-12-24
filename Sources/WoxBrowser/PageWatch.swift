@@ -1,0 +1,62 @@
+import WebKit
+
+/// Sayfaya eklenen küçük betik: kullanıcının doldurduğu alanları izler.
+/// Ayrı bir "content world" içinde çalışır; sayfanın kendi kodu onu göremez.
+enum PageWatch {
+    static let world = WKContentWorld.world(name: "wox")
+    static let isDirty = "return globalThis.woxIsDirty ? woxIsDirty() : false"
+
+    static func install(on controller: WKUserContentController) {
+        controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart,
+                                              forMainFrameOnly: false, in: world))
+        controller.add(Handler(), contentWorld: world, name: "wox")
+    }
+
+    private final class Handler: NSObject, WKScriptMessageHandler {
+        func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+            // Denetleyici bütün sekmelerde ortak; doğru sekmeyi görünümünden buluyoruz.
+            (message.webView?.navigationDelegate as? TabDelegate)?.formEdited(in: message.frameInfo)
+        }
+    }
+
+    private static let script = """
+    (() => {
+      const edited = new Map();   // alan -> düzenlemeden önceki değer
+      let reported = false;
+      const textual = e => 'value' in e && e.tagName !== 'SELECT'
+          && !['checkbox', 'radio', 'file', 'range', 'color'].includes(e.type);
+      const current = e => textual(e) ? e.value : (e.isContentEditable ? e.textContent : undefined);
+      const target = ev => {
+        const e = ev.composedPath()[0];
+        if (!(e instanceof Element)) return null;
+        let root = e;             // zengin metin kutusunun en dıştaki düzenlenebilir öğesi
+        while (root.isContentEditable && root.parentElement?.isContentEditable) root = root.parentElement;
+        return root;
+      };
+      const before = new WeakMap();
+      const remember = ev => { const e = target(ev); if (e && !before.has(e)) before.set(e, current(e)); };
+      addEventListener('focusin', remember, true);
+      addEventListener('beforeinput', remember, true);
+
+      const mark = ev => {
+        if (!ev.isTrusted) return;   // sayfanın kendi ürettiği olaylar kullanıcı girişi değildir
+        const e = target(ev);
+        if (!e) return;
+        edited.set(e, before.get(e) ?? '');
+        if (!reported) { reported = true; webkit.messageHandlers.wox.postMessage(null); }
+      };
+      addEventListener('input', mark, true);
+      addEventListener('change', mark, true);
+
+      globalThis.woxIsDirty = () => {
+        for (const [e, original] of edited) {
+          if (!e.isConnected) { edited.delete(e); continue; }
+          const now = current(e);
+          // Değeri okunamayan alan (seçim kutusu, dosya, kapalı bileşen) dolu sayılır.
+          if (now === undefined || now !== original) return true;
+        }
+        return false;
+      };
+    })();
+    """
+}

@@ -9,6 +9,7 @@ enum WebEngine {
         c.preferences.isElementFullscreenEnabled = true
         // Kullanıcı tıklamadan açılmak istenen pencereleri engelle.
         c.preferences.javaScriptCanOpenWindowsAutomatically = false
+        PageWatch.install(on: c.userContentController)
         return c
     }()
 

@@ -7,6 +7,9 @@ struct BrowserCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("Yeni Sekme") { browser.newTab() }.keyboardShortcut("t")
         }
+        CommandGroup(replacing: .importExport) {
+            Button("Yer İşaretlerini İçe Aktar…") { BookmarkImporter.run(into: browser) }
+        }
         CommandGroup(replacing: .saveItem) {
             Button("Sekmeyi Kapat") { closeTab() }.keyboardShortcut("w")
         }

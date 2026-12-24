@@ -2,7 +2,7 @@ import AppKit
 import Testing
 @testable import WoxBrowser
 
-@Suite struct NavigationTests {
+@Suite(.timeLimit(.minutes(1))) struct NavigationTests {
     let site: Site
     init() throws {
         site = try Site(["bir.html": "<title>Bir</title><a id=l href=iki.html>iki</a>",

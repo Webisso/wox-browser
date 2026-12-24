@@ -14,6 +14,7 @@ final class Browser {
 
     let bookmarks: BookmarkStore
     @ObservationIgnored private let sessionFile: JSONFile<Session>?
+    @ObservationIgnored private var sleepTimer: Task<Void, Never>?
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
 
     /// `sessionFile` verilmezse hiçbir şey diske yazılmaz (testler için).
@@ -83,7 +84,9 @@ final class Browser {
     }
 
     func select(_ tab: Tab) {
+        active.lastUsed = .now
         activeID = tab.id
+        tab.lastUsed = .now
         tab.wake()
         sessionChanged()
     }
@@ -109,6 +112,33 @@ final class Browser {
     func selectNeighbor(_ step: Int) {
         guard let i = tabs.firstIndex(where: { $0.id == activeID }) else { return }
         select(tabs[(i + step + tabs.count) % tabs.count])
+    }
+
+    // MARK: Sekme uyutma
+
+    /// Bu süre boyunca kullanılmayan sekme uyur. `-sleepMinutes 5` ile değiştirilebilir.
+    static var sleepAfter: TimeInterval {
+        let minutes = UserDefaults.standard.double(forKey: "sleepMinutes")
+        return (minutes > 0 ? minutes : 15) * 60
+    }
+
+    func startSleepTimer() {
+        sleepTimer?.cancel()
+        let limit = Self.sleepAfter
+        sleepTimer = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(min(30, limit / 2)))
+                self?.sleepIdleTabs(after: limit)
+            }
+        }
+    }
+
+    func sleepIdleTabs(after limit: TimeInterval) {
+        for tab in tabs where tab.id != activeID && tab.webView != nil
+            && Date.now.timeIntervalSince(tab.lastUsed) >= limit {
+            // Her sekme ayrı kontrol edilir; takılan bir sayfa ötekileri bekletmez.
+            Task { await tab.sleepIfIdle() }
+        }
     }
 
     // MARK: Yer işaretleri

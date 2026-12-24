@@ -2,7 +2,7 @@ import AppKit
 import Testing
 @testable import WoxBrowser
 
-@Suite struct TabTests {
+@Suite(.timeLimit(.minutes(1))) struct TabTests {
     @Test func openCloseSelect() {
         let b = Browser(); let a = b.active
         let c = b.newTab(url: URL(string: "about:blank"))

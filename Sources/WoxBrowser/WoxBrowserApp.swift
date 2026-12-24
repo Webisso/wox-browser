@@ -12,7 +12,10 @@ struct WoxBrowserApp: App {
         Window("WoxBrowser", id: "main") {
             ContentView()
                 .environment(browser)
-                .onAppear { appDelegate.browser = browser }
+                .onAppear {
+                    appDelegate.browser = browser
+                    browser.startSleepTimer()
+                }
                 .frame(minWidth: 520, minHeight: 360)
         }
         .windowStyle(.hiddenTitleBar)

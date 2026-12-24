@@ -19,6 +19,12 @@ final class Tab: Identifiable {
     private var historyBack = false
     private var historyForward = false
 
+    /// En son seçili olduğu (ya da ses çaldığı/formu dolu görüldüğü) an.
+    @ObservationIgnored var lastUsed = Date.now
+    /// Kullanıcının yazı yazdığı alt çerçeveler (iframe).
+    @ObservationIgnored private var editedFrames: [WKFrameInfo] = []
+    @ObservationIgnored private var isCheckingSleep = false
+
     @ObservationIgnored weak var browser: Browser?
     @ObservationIgnored private var observers: [NSKeyValueObservation] = []
     @ObservationIgnored private var delegate: TabDelegate?
@@ -125,9 +131,59 @@ final class Tab: Identifiable {
         webView?.removeFromSuperview()
         webView = nil
         delegate = nil
+        editedFrames = []
         isLoading = false
         historyBack = false
         historyForward = false
+    }
+
+    // MARK: Uyutma
+
+    /// Adresinden yeniden yüklenebilir mi? (blob:, about: gibi sayfalar yüklenemez.)
+    private var canReload: Bool { ["http", "https", "file"].contains(url?.scheme?.lowercased()) }
+
+    /// Meşgul değilse WKWebView'i bellekten bırakır. Emin olunamazsa sekme uyanık kalır.
+    func sleepIfIdle() async {
+        guard let webView, canReload, !isCheckingSleep else { return }
+        isCheckingSleep = true
+        defer { isCheckingSleep = false }
+
+        let usedBefore = lastUsed, urlBefore = webView.url
+        if await isBusy(webView) {
+            // Ses bitince ya da form gönderilince süre baştan başlasın.
+            lastUsed = .now
+            return
+        }
+        // Kontrol sürerken kullanıcı sekmeye dönmüş veya sayfa değişmiş olabilir.
+        guard self.webView === webView, browser?.activeID != id,
+              lastUsed == usedBefore, webView.url == urlBefore else { return }
+        discardWebView()
+    }
+
+    private func isBusy(_ webView: WKWebView) async -> Bool {
+        if webView.cameraCaptureState != .none || webView.microphoneCaptureState != .none { return true }
+        if webView.fullscreenState != .notInFullscreen { return true }
+        if Self.isPlayingAudio(webView) { return true }
+        if await webView.requestMediaPlaybackState() == .playing { return true }
+
+        // Ana sayfa cevap vermiyorsa bilmiyoruz demektir: uyutma.
+        guard let main = try? await webView.callAsyncJavaScript(PageWatch.isDirty, contentWorld: PageWatch.world) as? Bool
+        else { return true }
+        if main { return true }
+        for frame in editedFrames {
+            // Kaldırılmış çerçeve hata verir; kaybedilecek bir şey kalmamıştır.
+            let dirty = try? await webView.callAsyncJavaScript(PageWatch.isDirty, in: frame, contentWorld: PageWatch.world) as? Bool
+            if dirty == true { return true }
+        }
+        return false
+    }
+
+    /// Web Audio ile çalan sesi yalnızca WebKit'in belgelenmemiş bu özelliği bildiriyor.
+    /// Bir gün kaldırılırsa kontrol sessizce devre dışı kalır; belgeli kontroller çalışmaya devam eder.
+    static func isPlayingAudio(_ webView: WKWebView) -> Bool {
+        let key = "_isPlayingAudio"
+        guard webView.responds(to: Selector((key))) else { return false }
+        return webView.value(forKey: key) as? Bool ?? false
     }
 
     // MARK: TabDelegate'ten gelen olaylar
@@ -144,7 +200,15 @@ final class Tab: Identifiable {
         url = failedURL
     }
 
+    func pageReplaced() { editedFrames = [] }
+
+    func formEdited(in frame: WKFrameInfo) {
+        if !frame.isMainFrame { editedFrames.append(frame) }
+    }
+
     func processCrashed() {
+        // Görünmeyen sekme sessizce uyur, seçilince yeniden yüklenir.
+        if let browser, browser.activeID != id, canReload { return discardWebView() }
         failure = Failure(url: url, message: "Sayfa beklenmedik şekilde kapandı.")
     }
 }
