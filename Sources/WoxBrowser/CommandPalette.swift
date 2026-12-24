@@ -94,6 +94,13 @@ struct CommandPalette: View {
     private var results: [PaletteItem] {
         let q = query.trimmingCharacters(in: .whitespaces)
         var list = PaletteSearch.filter(items, q)
+        if q.count >= 2 {
+            let known = Set(list.map(\.id))
+            list += browser.history.suggestions(q).map { v in
+                PaletteItem(id: "gecmis-\(v.url.absoluteString)", title: v.title.isEmpty ? v.url.absoluteString : v.title,
+                            subtitle: "Geçmiş · \(v.url.host(percentEncoded: false) ?? "")", icon: .site(v.url)) { [browser] in browser.newTab(url: v.url) }
+            }.filter { !known.contains($0.id) }
+        }
         if !q.isEmpty, let url = AddressParser.url(for: q, engine: browser.settings.values.searchEngine) {
             let isSearch = url.absoluteString.hasPrefix(browser.settings.values.searchEngine.prefix)
             list.append(PaletteItem(id: "ara", title: isSearch ? "“\(q)” için ara" : "\(url.absoluteString) adresini aç",
@@ -184,6 +191,8 @@ enum PaletteItems {
         }
         list += [
             command("Yer İşareti Çubuğunu Göster/Gizle", "menubar.rectangle", "⇧⌘B") { b.settings.values.showsBookmarkBar.toggle() },
+            command("Geçmişi Göster", "clock", "⌘Y") { m.showLibrary(.history) },
+            command("İndirilenler", "arrow.down.circle", "⌥⌘L") { m.showLibrary(.downloads) },
             command("Ayarlar", "gearshape", "⌘,") { m.showSettings() },
             command("Yeni Profil", "person.badge.plus") { m.askForNewProfile() },
         ]

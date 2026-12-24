@@ -26,6 +26,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        ProfileManager.confirmStopping(manager.runningDownloads) ? .terminateNow : .terminateCancel
+    }
+
     func applicationWillTerminate(_ notification: Notification) { manager.saveSessions() }
 
     /// Temayı uygular ve ayar değişince yeniden çağrılır.

@@ -47,6 +47,15 @@ struct SettingsView: View {
 private struct GeneralSettings: View {
     @Bindable var settings: AppSettings
 
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.directoryURL = DownloadStore.folder(settings)
+        if panel.runModal() == .OK, let url = panel.url { settings.values.downloadFolder = url.path }
+    }
+
     var body: some View {
         Form {
             Section("Açılış") {
@@ -64,6 +73,26 @@ private struct GeneralSettings: View {
                 if settings.values.newTab == .custom {
                     TextField("Adres", text: $settings.values.customPage, prompt: Text("ornek.com"))
                 }
+            }
+            Section("İndirmeler") {
+                LabeledContent("Klasör") {
+                    HStack {
+                        Text(DownloadStore.folder(settings).lastPathComponent).foregroundStyle(.secondary)
+                        Button("Değiştir…", action: chooseFolder)
+                    }
+                }
+                Toggle("Her seferinde nereye kaydedileceğini sor", isOn: $settings.values.asksDownloadLocation)
+            }
+            Section("Geçmiş") {
+                Toggle("Gezinme geçmişini tut", isOn: $settings.values.savesHistory)
+                Picker("Saklama süresi", selection: $settings.values.historyDays) {
+                    Text("1 hafta").tag(7)
+                    Text("1 ay").tag(30)
+                    Text("3 ay").tag(90)
+                    Text("1 yıl").tag(365)
+                    Text("Süresiz").tag(0)
+                }
+                .disabled(!settings.values.savesHistory)
             }
             Section("Arama") {
                 Picker("Arama motoru", selection: $settings.values.searchEngine) {
@@ -242,7 +271,7 @@ private struct ProfileSettings: View {
             Section {
                 Button("Yeni Profil…") { manager.askForNewProfile() }
             } footer: {
-                Text("Her profilin çerezleri, oturumları, site verileri, sekmeleri ve yer işaretleri ayrıdır.")
+                Text("Her profilin çerezleri, oturumları, site verileri, sekmeleri, yer işaretleri ve geçmişi ayrıdır.")
             }
         }
         .confirmationDialog("“\(deleting?.name ?? "")” profili silinsin mi?",
@@ -250,7 +279,7 @@ private struct ProfileSettings: View {
             Button("Profili Sil", role: .destructive) { Task { await manager.delete(p.id) } }
             Button("Vazgeç", role: .cancel) {}
         } message: { _ in
-            Text("Sitelerdeki oturumları ve site verileri kalıcı olarak silinir. Sekmeleri ve yer işaretleri Çöp Sepeti'ne taşınır.")
+            Text("Sitelerdeki oturumları ve site verileri kalıcı olarak silinir. Sekmeleri, yer işaretleri ve geçmişi Çöp Sepeti'ne taşınır.")
         }
     }
 

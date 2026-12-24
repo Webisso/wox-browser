@@ -16,7 +16,7 @@ struct StartPage: View {
                     Text(browser.isTemporary ? "Geçici Pencere" : profile?.name ?? "WoxBrowser")
                         .font(.system(size: 30, weight: .semibold, design: .rounded))
                     if browser.isTemporary {
-                        Text("Çerezler, oturumlar ve sekmeler bu pencere kapanınca silinir.").foregroundStyle(.secondary)
+                        Text("Çerezler, oturumlar ve geçmiş bu pencere kapanınca silinir. İndirdiğin dosyalar kalır.").foregroundStyle(.secondary)
                     }
                 }
                 HStack(spacing: 8) {

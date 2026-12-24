@@ -41,6 +41,12 @@ struct Preferences: Codable, Equatable {
     var sleepEnabled = true
     var sleepMinutes = 15.0
     var showsLocalServers = true
+    /// Boşsa İndirilenler klasörü.
+    var downloadFolder = ""
+    var asksDownloadLocation = false
+    var savesHistory = true
+    /// 0: süresiz
+    var historyDays = 90
     var showsEnvironment = true
     /// Kullanıcının işaretlediği siteler: "ornek.com" veya "localhost:3000".
     var environments: [String: SiteEnvironment] = [:]
@@ -62,6 +68,10 @@ struct Preferences: Codable, Equatable {
         barStyle = read(.barStyle, barStyle)
         sleepEnabled = read(.sleepEnabled, sleepEnabled)
         showsLocalServers = read(.showsLocalServers, showsLocalServers)
+        downloadFolder = read(.downloadFolder, downloadFolder)
+        asksDownloadLocation = read(.asksDownloadLocation, asksDownloadLocation)
+        savesHistory = read(.savesHistory, savesHistory)
+        historyDays = read(.historyDays, historyDays)
         showsEnvironment = read(.showsEnvironment, showsEnvironment)
         environments = read(.environments, environments)
         sleepMinutes = max(0.05, read(.sleepMinutes, sleepMinutes))

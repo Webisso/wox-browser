@@ -46,6 +46,8 @@ struct Toolbar: View {
             .background(.quaternary.opacity(0.6), in: .capsule)
             .padding(.horizontal, 4)
 
+            DownloadsButton()
+
             Menu { DeveloperMenuItems(browser: browser) } label: {
                 Image(systemName: "hammer").font(.system(size: 13, weight: .medium))
                     .frame(width: 28, height: 28).contentShape(.circle)

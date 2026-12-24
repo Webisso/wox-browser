@@ -28,6 +28,7 @@ final class Tab: Identifiable {
     @ObservationIgnored var lastUsed = Date.now
     /// Kullanıcının yazı yazdığı alt çerçeveler (iframe).
     @ObservationIgnored private var editedFrames: [(webView: WKWebView, frame: WKFrameInfo)] = []
+    @ObservationIgnored private var skipsNextVisit = false
     @ObservationIgnored private var isCheckingSleep = false
 
     @ObservationIgnored weak var browser: Browser?
@@ -65,7 +66,10 @@ final class Tab: Identifiable {
 
     /// Uykudaki sekmeyi adresinden yeniden yükler.
     func wake() {
-        if webView == nil, let url { load(url) }
+        if webView == nil, let url {
+            skipsNextVisit = true      // uyanma yeni bir ziyaret değildir
+            load(url)
+        }
     }
 
     /// Hata ekranındayken "geri", hatadan önceki sayfaya döner.
@@ -166,8 +170,11 @@ final class Tab: Identifiable {
             webView.observe(\.url) { [weak self] w, _ in
                 MainActor.assumeIsolated {
                     guard let self, self.failure == nil, let url = w.url else { return }
+                    let isNew = self.url != url
                     self.url = url
                     self.syncMirrors()
+                    // Sayfa yenilenmeden değişen adresler (tek sayfalı uygulamalar).
+                    if isNew, !w.isLoading { self.browser?.recordVisit(url, title: self.title) }
                 }
             },
             webView.observe(\.title) { [weak self] w, _ in
@@ -175,6 +182,9 @@ final class Tab: Identifiable {
                     // Uyanırken yeni başlık gelene kadar eskisi kalsın.
                     guard let self, let title = w.title, !title.isEmpty || !w.isLoading else { return }
                     self.title = title
+                    if !w.isLoading, let url = w.url, let browser = self.browser, !browser.isTemporary {
+                        browser.history.updateTitle(url, title)
+                    }
                 }
             },
             webView.observe(\.isLoading) { [weak self] w, _ in
@@ -264,6 +274,18 @@ final class Tab: Identifiable {
 
     // MARK: TabDelegate'ten gelen olaylar
 
+    /// Adres bir dosya çıktı: önceki sayfanın adresine dön, sırf indirme için açılmış sekmeyi kapat.
+    func becameDownload() {
+        if let page = webView?.url, webView?.backForwardList.currentItem != nil {
+            url = page
+        } else if let browser, browser.tabs.count > 1 {
+            browser.close(self)
+        } else {
+            discardWebView()
+            url = nil
+        }
+    }
+
     func navigationStarted() { failure = nil }
 
     func navigationFailed(_ error: Error) {
@@ -278,6 +300,7 @@ final class Tab: Identifiable {
 
     func pageFinished() {
         guard let webView, let page = webView.url, let browser else { return }
+        if skipsNextVisit { skipsNextVisit = false } else { browser.recordVisit(page, title: webView.title ?? "") }
         Task {
             let found = try? await webView.callAsyncJavaScript(PageWatch.iconURL, contentWorld: PageWatch.world) as? String
             await browser.favicons.fetch(found.flatMap { URL(string: $0) }, for: page)

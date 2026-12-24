@@ -41,6 +41,8 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     @ObservationIgnored private let root: URL
     @ObservationIgnored private let file: JSONFile<Saved>
     @ObservationIgnored private var settingsWindow: NSWindow?
+    @ObservationIgnored private var libraryWindow: NSWindow?
+    @ObservationIgnored private var libraryID: Profile.ID?
 
     init(root: URL) {
         self.root = root
@@ -99,9 +101,12 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             bookmarks: BookmarkStore(file: JSONFile(url: dir.appending(path: "yer-isaretleri.json"))),
             favicons: FaviconStore(folder: dir.appending(path: "ikonlar")),
             settings: settings,
+            history: HistoryStore(file: dir.appending(path: "gecmis.sqlite")),
+            downloads: DownloadStore(file: JSONFile(url: dir.appending(path: "indirmeler.json")), settings: settings),
             zoomFile: JSONFile(url: dir.appending(path: "yakinlastirma.json")),
             configuration: WebEngine.makeConfiguration(store: store)
         )
+        if settings.values.historyDays > 0 { b.history.removeOlder(than: .now - Double(settings.values.historyDays) * 86400) }
         browsers[id] = b
         return b
     }
@@ -226,12 +231,31 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         if let id = id(of: n.object) { currentID = id }
     }
 
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard let id = id(of: sender), let browser = browsers[id] else { return true }
+        return Self.confirmStopping(browser.downloads.running.count)
+    }
+
+    /// Süren indirme varsa sorar. `true`: kapatılabilir.
+    static func confirmStopping(_ count: Int) -> Bool {
+        guard count > 0 else { return true }
+        let a = NSAlert()
+        a.messageText = count == 1 ? "Bir indirme sürüyor" : "\(count) indirme sürüyor"
+        a.informativeText = "Kapatırsan yarıda kalır."
+        a.addButton(withTitle: "Beklemeye Devam Et")
+        a.addButton(withTitle: "Kapat").hasDestructiveAction = true
+        return a.runModal() == .alertSecondButtonReturn
+    }
+
+    var runningDownloads: Int { browsers.values.reduce(0) { $0 + $1.downloads.running.count } }
+
     func windowWillClose(_ n: Notification) {
         guard let id = id(of: n.object) else { return }
         windows[id] = nil
         // Son pencere kapanınca uygulama da kapanır; o profil açılışta geri gelsin.
         if windows.keys.contains(where: { !isTemporary($0) }) { openIDs.removeAll { $0 == id } }
         save()
+        if let library = libraryWindow, libraryID == id { library.contentView = nil; library.close() }
         browsers[id]?.shutDown(saving: true)
         browsers[id] = nil
         temporary.removeAll { $0.id == id }
@@ -242,20 +266,35 @@ final class ProfileManager: NSObject, NSWindowDelegate {
 
     func showSettings(_ page: SettingsPage? = nil) {
         if settingsWindow == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 520),
-                             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-                             backing: .buffered, defer: false)
-            w.title = "Ayarlar"
-            w.isReleasedWhenClosed = false
-            w.isRestorable = false
-            w.contentMinSize = NSSize(width: 640, height: 420)
-            w.center()
-            settingsWindow = w
+            settingsWindow = Self.panelWindow("Ayarlar", width: 720, height: 520)
         }
         if page != nil || settingsWindow?.isVisible != true {
             settingsWindow?.contentView = NSHostingView(rootView: SettingsView(page: page ?? .general).environment(self))
         }
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Öndeki profilin geçmişi ve verileri.
+    func showLibrary(_ page: LibraryPage) {
+        guard let id = currentID, let browser = browsers[id] else { return }
+        let w = libraryWindow ?? Self.panelWindow("Geçmiş ve Veriler", width: 900, height: 600)
+        libraryWindow = w
+        libraryID = id
+        w.contentView = NSHostingView(rootView: LibraryView(page: page, profileName: profile(id)?.name ?? "")
+            .environment(browser).environment(self))
+        w.makeKeyAndOrderFront(nil)
+    }
+
+    private static func panelWindow(_ title: String, width: CGFloat, height: CGFloat) -> NSWindow {
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+                         styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                         backing: .buffered, defer: false)
+        w.title = title
+        w.isReleasedWhenClosed = false
+        w.isRestorable = false
+        w.contentMinSize = NSSize(width: 640, height: 420)
+        w.center()
+        return w
     }
 
     func askForNewProfile() {

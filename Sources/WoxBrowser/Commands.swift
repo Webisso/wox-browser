@@ -50,6 +50,11 @@ struct BrowserCommands: Commands {
             Button("Sonraki Sekme") { browser?.selectNeighbor(1) }.keyboardShortcut(.tab, modifiers: .control)
             Button("Önceki Sekme") { browser?.selectNeighbor(-1) }.keyboardShortcut(.tab, modifiers: [.control, .shift])
         }
+        CommandMenu("Geçmiş") {
+            Button("Geçmişi Göster") { manager.showLibrary(.history) }.keyboardShortcut("y").disabled(browser == nil)
+            Button("İndirilenler") { manager.showLibrary(.downloads) }
+                .keyboardShortcut("l", modifiers: [.command, .option]).disabled(browser == nil)
+        }
         CommandMenu("Geliştirici") {
             DeveloperMenuItems(browser: browser, hasShortcuts: true)
         }

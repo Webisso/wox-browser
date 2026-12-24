@@ -50,10 +50,7 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
             if action.navigationType == .linkActivated { NSWorkspace.shared.open(url) }
             return .cancel
         }
-        if action.shouldPerformDownload {
-            tab?.browser?.message = Self.noDownloads
-            return .cancel
-        }
+        if action.shouldPerformDownload { return .download }
         if action.navigationType == .linkActivated, action.modifierFlags.contains(.command) {
             tab?.browser?.newTab(url: url, select: false)
             return .cancel
@@ -67,12 +64,29 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
-        if response.canShowMIMEType { return .allow }
-        if response.isForMainFrame { tab?.browser?.message = Self.noDownloads }
-        return .cancel
+        // Sunucu "bunu indir" diyorsa, gösterilebilecek bir tür olsa da indir.
+        let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
+        let isAttachment = disposition.lowercased().trimmingCharacters(in: .whitespaces).hasPrefix("attachment")
+        if response.canShowMIMEType, !isAttachment { return .allow }
+        // Aynalar aynı dosyayı ikinci kez indirmesin.
+        return isMirror ? .cancel : .download
     }
 
-    private static let noDownloads = "Bu bağlantı bir dosya. İndirme özelliği bu sürümde yok."
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        tab?.browser?.downloads.start(download)
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        tab?.browser?.downloads.start(download)
+        tab?.becameDownload()
+    }
+
+    /// Sağ tık menüsündeki "Resmi İndir" ve "Bağlantılı Dosyayı İndir". Belgelenmemiş bir WebKit çağrısıdır;
+    /// kaldırılırsa yalnızca bu iki menü öğesi çalışmaz.
+    @objc(_webView:contextMenuDidCreateDownload:)
+    func contextMenuDownload(_ webView: WKWebView, download: WKDownload) {
+        tab?.browser?.downloads.start(download)
+    }
 
     // MARK: Yeni pencere isteyen sayfalar yeni sekmede açılır
 
