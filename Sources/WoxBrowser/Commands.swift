@@ -7,12 +7,15 @@ struct BrowserCommands: Commands {
         let browser = manager.current
         let tab = browser?.active
 
-        CommandGroup(replacing: .appInfo) {
-            Button("WoxBrowser Hakkında") { manager.showAbout() }
-            Button("Güncellemeleri Denetle…") { manager.checkForUpdates() }
-        }
-        CommandGroup(replacing: .appSettings) {
-            Button("Ayarlar…") { manager.showSettings() }.keyboardShortcut(",")
+        // Xcode 26 yan yana en fazla on bloğa izin veriyor.
+        Group {
+            CommandGroup(replacing: .appInfo) {
+                Button("WoxBrowser Hakkında") { manager.showAbout() }
+                Button("Güncellemeleri Denetle…") { manager.checkForUpdates() }
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Ayarlar…") { manager.showSettings() }.keyboardShortcut(",")
+            }
         }
         CommandGroup(replacing: .newItem) {
             Button("Yeni Sekme") { browser?.newTab() }.keyboardShortcut("t")
