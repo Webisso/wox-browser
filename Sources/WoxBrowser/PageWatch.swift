@@ -23,7 +23,8 @@ enum PageWatch {
     private final class Handler: NSObject, WKScriptMessageHandler {
         func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
             // Denetleyici bütün sekmelerde ortak; doğru sekmeyi görünümünden buluyoruz.
-            (message.webView?.navigationDelegate as? TabDelegate)?.formEdited(in: message.frameInfo)
+            guard let webView = message.webView else { return }
+            (webView.navigationDelegate as? TabDelegate)?.formEdited(in: message.frameInfo, of: webView)
         }
     }
 

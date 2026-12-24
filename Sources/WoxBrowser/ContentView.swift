@@ -14,8 +14,8 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 TabStrip()
                 Toolbar(profileID: profileID)
-                if browser.settings.values.showsBookmarkBar { BookmarkBar() }
-                Divider()
+                if browser.settings.values.showsBookmarkBar, !browser.isTemporary { BookmarkBar() }
+                if let stripe = browser.environment.color { stripe.frame(height: 3) } else { Divider() }
             }
             .background(color ?? Color(nsColor: .windowBackgroundColor))
             // Yazılar profil renginin üzerinde her zaman okunsun.
@@ -34,7 +34,11 @@ struct ContentView: View {
     private var page: some View {
         let tab = browser.active
         return ZStack {
-            WebContainer(page: tab.page)
+            if tab.devices.isEmpty || tab.page == nil {
+                WebContainer(page: tab.page)
+            } else {
+                DeviceStage(tab: tab)
+            }
             if let failure = tab.failure {
                 ContentUnavailableView {
                     Label("Sayfa açılamadı", systemImage: "wifi.exclamationmark")

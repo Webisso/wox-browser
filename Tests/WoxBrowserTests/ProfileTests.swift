@@ -88,6 +88,21 @@ import Testing
         return r
     }
 
+    /// Geçici pencereler diske bir şey yazmaz, birbirinden de ayrıdır.
+    @Test func temporaryWindowLeavesNothing() async throws {
+        let m = ProfileManager(root: root)
+        let before = try FileManager.default.subpathsOfDirectory(atPath: root.path).sorted()
+        let p1 = m.addTemporary(), p2 = m.addTemporary()
+        let a = m.browser(for: p1.id), b = m.browser(for: p2.id)
+        #expect(!a.configuration.websiteDataStore.isPersistent && a.isTemporary)
+        #expect(a.configuration.websiteDataStore !== b.configuration.websiteDataStore)
+        a.active.load(URL(string: "https://example.com")!)
+        a.bookmarkActivePage(); a.zoom(1); a.saveSession()
+        #expect(a.bookmarks.items.isEmpty)
+        #expect(m.profiles.map(\.id) == [Profile.firstID] && m.profile(p1.id) != nil)
+        #expect(try FileManager.default.subpathsOfDirectory(atPath: root.path).sorted() == before)
+    }
+
     @Test func lastProfileCannotBeDeleted() async {
         let m = ProfileManager(root: root)
         await m.delete(Profile.firstID)

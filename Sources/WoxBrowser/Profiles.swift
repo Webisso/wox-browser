@@ -28,6 +28,8 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     }
 
     private(set) var profiles: [Profile] = []
+    /// Geçici pencereler; hiçbir yere kaydedilmez.
+    private var temporary: [Profile] = []
     private(set) var currentID: Profile.ID?
     private var browsers: [Profile.ID: Browser] = [:]
     let settings: AppSettings
@@ -77,7 +79,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         do { try file.save(Saved(profiles: profiles, open: openIDs, toRemove: toRemove)) } catch { NSLog("Profiller kaydedilemedi: \(error)") }
     }
 
-    func profile(_ id: Profile.ID) -> Profile? { profiles.first { $0.id == id } }
+    func profile(_ id: Profile.ID) -> Profile? { (profiles + temporary).first { $0.id == id } }
 
     // MARK: Tarayıcı durumu
 
@@ -85,6 +87,11 @@ final class ProfileManager: NSObject, NSWindowDelegate {
 
     func browser(for id: Profile.ID) -> Browser {
         if let b = browsers[id] { return b }
+        if temporary.contains(where: { $0.id == id }) {
+            let b = Browser(settings: settings, isTemporary: true)   // depo yalnızca bellekte
+            browsers[id] = b
+            return b
+        }
         let dir = folder(id)
         let store = id == Profile.firstID ? WKWebsiteDataStore.default() : WKWebsiteDataStore(forIdentifier: id)
         let b = Browser(
@@ -101,7 +108,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
 
     /// Penceresi açık olan profiller.
     var openBrowsers: [(profile: Profile, browser: Browser)] {
-        profiles.compactMap { p in browsers[p.id].map { (p, $0) } }
+        (profiles + temporary).compactMap { p in browsers[p.id].map { (p, $0) } }
     }
 
     func saveSessions() { browsers.values.forEach { $0.saveSession() } }
@@ -186,15 +193,26 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         w.contentView = host
         w.center()
         if let other = windows.values.first { w.setFrameTopLeftPoint(NSPoint(x: other.frame.minX + 30, y: other.frame.maxY - 30)) }
-        w.setFrameAutosaveName("profil-\(id.uuidString)")
+        if !isTemporary(id) { w.setFrameAutosaveName("profil-\(id.uuidString)") }
 
         windows[id] = w
-        if !openIDs.contains(id) { openIDs.append(id) }
+        if !isTemporary(id), !openIDs.contains(id) { openIDs.append(id) }
         save()
         currentID = id
         w.makeKeyAndOrderFront(nil)
         browser.startSleepTimer()
     }
+
+    /// Yeni bir kullanıcı gibi başlayan pencere; her biri diğerlerinden de ayrıdır.
+    func openTemporaryWindow() { openWindow(addTemporary().id) }
+
+    func addTemporary() -> Profile {
+        let p = Profile(name: "Geçici", colorHex: "#2E2E38")
+        temporary.append(p)
+        return p
+    }
+
+    private func isTemporary(_ id: Profile.ID) -> Bool { temporary.contains { $0.id == id } }
 
     private func id(of window: Any?) -> Profile.ID? {
         windows.first { $0.value === window as? NSWindow }?.key
@@ -212,10 +230,11 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         guard let id = id(of: n.object) else { return }
         windows[id] = nil
         // Son pencere kapanınca uygulama da kapanır; o profil açılışta geri gelsin.
-        if !windows.isEmpty { openIDs.removeAll { $0 == id } }
+        if windows.keys.contains(where: { !isTemporary($0) }) { openIDs.removeAll { $0 == id } }
         save()
         browsers[id]?.shutDown(saving: true)
         browsers[id] = nil
+        temporary.removeAll { $0.id == id }
         if currentID == id { currentID = windows.keys.first }
     }
 

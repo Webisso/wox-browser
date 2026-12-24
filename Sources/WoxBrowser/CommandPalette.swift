@@ -162,13 +162,22 @@ enum PaletteItems {
         func command(_ title: String, _ symbol: String, _ keys: String = "", _ action: @escaping () -> Void) -> PaletteItem {
             PaletteItem(id: "komut-\(title)", title: title, subtitle: keys, icon: .symbol(symbol), action: action)
         }
-        var list = [command("Yeni Sekme", "plus", "⌘T") { b.newTab() }]
+        var list = [
+            command("Yeni Sekme", "plus", "⌘T") { b.newTab() },
+            command("Yeni Geçici Pencere", "eyeglasses", "⇧⌘N") { m.openTemporaryWindow() },
+        ]
         if b.active.url != nil {
             list += [
                 command("Sekmeyi Kapat", "xmark", "⌘W") { b.close(b.active) },
                 command("Yenile", "arrow.clockwise", "⌘R") { b.active.reload() },
                 command("Önbelleksiz Yenile", "arrow.clockwise.circle", "⇧⌘R") { b.active.reloadIgnoringCache() },
                 command("Sayfada Bul", "text.magnifyingglass", "⌘F") { DispatchQueue.main.async { b.startFind() } },
+                command("Ekran Boyutları", "ipad.and.iphone", "⌥⌘R") {
+                    b.active.setDevices(b.active.devices.isEmpty ? [.phone, .tablet, .laptop] : [])
+                },
+                command("Bu Sitenin Önbelleğini Sil ve Yenile", "trash") { SiteData.confirmAndDelete(.cache, in: b) },
+                command("Bu Sitenin Çerezlerini Sil…", "trash") { SiteData.confirmAndDelete(.cookies, in: b) },
+                command("Bu Sitenin Bütün Verisini Sil…", "trash") { SiteData.confirmAndDelete(.everything, in: b) },
                 command("Sayfayı Yer İşaretlerine Ekle", "star", "⌘D") { b.bookmarkActivePage() },
                 command("Web Denetçisi", "hammer", "⌥⌘I") { if let w = b.active.webView { Inspector.toggle(for: w) } },
             ]

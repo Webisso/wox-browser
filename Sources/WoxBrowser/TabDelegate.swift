@@ -5,32 +5,40 @@ import WebKit
 final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     private weak var tab: Tab?
 
-    init(tab: Tab) { self.tab = tab }
+    /// Ekran boyutu görünümündeki ek sayfa: sekmenin durumunu değiştirmez.
+    private let isMirror: Bool
+
+    init(tab: Tab, isMirror: Bool = false) {
+        self.tab = tab
+        self.isMirror = isMirror
+    }
 
     // MARK: Gezinme
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        tab?.navigationStarted()
+        if !isMirror { tab?.navigationStarted() }
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        tab?.pageReplaced()
+        if !isMirror { tab?.pageReplaced() }
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { tab?.pageFinished() }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if !isMirror { tab?.pageFinished() }
+    }
 
-    func formEdited(in frame: WKFrameInfo) { tab?.formEdited(in: frame) }
+    func formEdited(in frame: WKFrameInfo, of webView: WKWebView) { tab?.formEdited(in: frame, of: webView) }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        tab?.navigationFailed(error)
+        if !isMirror { tab?.navigationFailed(error) }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        tab?.navigationFailed(error)
+        if !isMirror { tab?.navigationFailed(error) }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        tab?.processCrashed()
+        if isMirror { webView.reload() } else { tab?.processCrashed() }
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
@@ -48,6 +56,11 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
         if action.navigationType == .linkActivated, action.modifierFlags.contains(.command) {
             tab?.browser?.newTab(url: url, select: false)
+            return .cancel
+        }
+        // Aynada tıklanan bağlantı bütün boyutlarda açılsın.
+        if isMirror, action.navigationType == .linkActivated, action.targetFrame?.isMainFrame == true {
+            tab?.load(url)
             return .cancel
         }
         return .allow
@@ -72,7 +85,7 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func webViewDidClose(_ webView: WKWebView) {
-        if let tab { tab.browser?.close(tab) }
+        if let tab, !isMirror { tab.browser?.close(tab) }
     }
 
     // MARK: Sayfa pencereleri (alert, confirm, prompt, dosya seçimi)

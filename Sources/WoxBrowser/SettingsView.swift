@@ -119,11 +119,38 @@ private struct TabSettings: View {
 
 private struct DeveloperSettings: View {
     @Bindable var settings: AppSettings
+    @State private var newSite = ""
+
+    private func addSite() {
+        let text = newSite.trimmingCharacters(in: .whitespaces)
+        guard let key = SiteEnvironment.key(URL(string: text.contains("://") ? text : "https://" + text)) else { return }
+        settings.values.environments[key] = .production
+        newSite = ""
+    }
 
     var body: some View {
         Form {
             Section("Başlangıç sayfası") {
                 Toggle("Çalışan yerel sunucuları göster", isOn: $settings.values.showsLocalServers)
+            }
+            Section {
+                Toggle("Ortam şeridini göster", isOn: $settings.values.showsEnvironment)
+                ForEach(settings.values.environments.keys.sorted(), id: \.self) { key in
+                    HStack {
+                        Picker(key, selection: Binding(get: { settings.values.environments[key] ?? .hidden },
+                                                       set: { settings.values.environments[key] = $0 })) {
+                            ForEach(SiteEnvironment.allCases) { Text($0.name).tag($0) }
+                        }
+                        Button { settings.values.environments[key] = nil } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("\(key) işaretini kaldır")
+                    }
+                }
+                HStack {
+                    TextField("Canlı site ekle", text: $newSite, prompt: Text("firma.com")).onSubmit(addSite)
+                    Button("Ekle", action: addSite).disabled(newSite.isEmpty)
+                }
+            } header: { Text("Ortam şeridi") } footer: {
+                Text("Yerel adresler yeşil, adında staging veya test geçenler sarı görünür. Canlı siteler tahmin edilemez; buraya ekle ya da sayfadayken çekiç menüsünden işaretle.")
             }
         }
     }
@@ -137,7 +164,9 @@ private struct BookmarkSettings: View {
     @State private var name = ""
 
     var body: some View {
-        if let browser = manager.current {
+        if manager.current?.isTemporary == true {
+            ContentUnavailableView("Geçici pencerede yer işareti tutulmaz", systemImage: "star.slash")
+        } else if let browser = manager.current {
             let store = browser.bookmarks
             VStack(spacing: 0) {
                 List(store.items, children: \.children) { b in row(b, store) }

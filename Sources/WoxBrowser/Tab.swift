@@ -12,6 +12,10 @@ final class Tab: Identifiable {
     let id = UUID()
     private(set) var webView: WKWebView?
     private(set) var page: PageBox?
+    /// Ekran boyutu görünümünde seçili boyutlar; boşsa normal görünüm.
+    private(set) var devices: [Device] = []
+    /// İlk boyut asıl sayfadır, kalanların her biri için bir ayna vardır.
+    private(set) var mirrors: [Mirror] = []
     private(set) var url: URL? { didSet { if url != oldValue { browser?.sessionChanged() } } }
     private(set) var title = "" { didSet { if title != oldValue { browser?.sessionChanged() } } }
     private(set) var isLoading = false
@@ -23,7 +27,7 @@ final class Tab: Identifiable {
     /// En son seçili olduğu (ya da ses çaldığı/formu dolu görüldüğü) an.
     @ObservationIgnored var lastUsed = Date.now
     /// Kullanıcının yazı yazdığı alt çerçeveler (iframe).
-    @ObservationIgnored private var editedFrames: [WKFrameInfo] = []
+    @ObservationIgnored private var editedFrames: [(webView: WKWebView, frame: WKFrameInfo)] = []
     @ObservationIgnored private var isCheckingSleep = false
 
     @ObservationIgnored weak var browser: Browser?
@@ -56,6 +60,7 @@ final class Tab: Identifiable {
         } else {
             webView?.load(URLRequest(url: url))
         }
+        syncMirrors()
     }
 
     /// Uykudaki sekmeyi adresinden yeniden yükler.
@@ -84,17 +89,65 @@ final class Tab: Identifiable {
             load(failed)
         } else if webView?.url != nil {
             webView?.reload()
+            mirrors.forEach { $0.webView.reload() }
         } else if let url {
             load(url)
         }
     }
 
     func reloadIgnoringCache() {
-        if failure == nil, webView?.url != nil { webView?.reloadFromOrigin() } else { reload() }
+        guard failure == nil, webView?.url != nil else { return reload() }
+        webView?.reloadFromOrigin()
+        mirrors.forEach { $0.webView.reloadFromOrigin() }
     }
 
     /// Sitenin kayıtlı yakınlaştırmasını uygular.
-    func applyZoom() { webView?.pageZoom = browser?.zoom(for: url) ?? 1 }
+    func applyZoom() {
+        // Ekran boyutu görünümünde ölçeği DeviceStage belirler.
+        if devices.isEmpty { webView?.pageZoom = browser?.zoom(for: url) ?? 1 }
+    }
+
+    // MARK: Ekran boyutları
+
+    func toggle(_ device: Device) {
+        let new = devices.contains(device) ? devices.filter { $0 != device } : devices + [device]
+        // Son boyut da kapatılırsa normal görünüme dönülür.
+        setDevices(Device.allCases.filter(new.contains))
+    }
+
+    func setDevices(_ new: [Device]) {
+        devices = new
+        syncMirrors()
+        applyZoom()
+    }
+
+    func page(for device: Device) -> PageBox? {
+        device == devices.first ? page : mirrors.first { $0.device == device }?.page
+    }
+
+    /// Eksik aynaları açar, fazlaları kapatır, hepsini asıl sayfanın adresine getirir.
+    private func syncMirrors() {
+        guard let browser, webView != nil else { return }
+        let wanted = Array(devices.dropFirst())
+        for m in mirrors where !wanted.contains(m.device) { drop(m) }
+        for d in wanted where !mirrors.contains(where: { $0.device == d }) {
+            mirrors.append(Mirror(device: d, tab: self, configuration: browser.configuration))
+        }
+        guard let url, url.scheme != "about" else { return }
+        for m in mirrors where m.webView.url != url {
+            if url.isFileURL {
+                m.webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+            } else {
+                m.webView.load(URLRequest(url: url))
+            }
+        }
+    }
+
+    private func drop(_ mirror: Mirror) {
+        mirror.discard()
+        mirrors.removeAll { $0 === mirror }
+        editedFrames.removeAll { $0.webView === mirror.webView }
+    }
 
     func stop() { webView?.stopLoading() }
 
@@ -114,6 +167,7 @@ final class Tab: Identifiable {
                 MainActor.assumeIsolated {
                     guard let self, self.failure == nil, let url = w.url else { return }
                     self.url = url
+                    self.syncMirrors()
                 }
             },
             webView.observe(\.title) { [weak self] w, _ in
@@ -140,6 +194,7 @@ final class Tab: Identifiable {
 
     func discardWebView() {
         observers = []
+        mirrors.forEach(drop)      // `devices` kalır; uyanınca aynı boyutlar geri gelir
         if let webView { Inspector.close(for: webView) }
         webView?.stopLoading()
         webView?.navigationDelegate = nil
@@ -167,7 +222,9 @@ final class Tab: Identifiable {
         defer { isCheckingSleep = false }
 
         let usedBefore = lastUsed, urlBefore = webView.url
-        if await isBusy(webView) {
+        var busy = await isBusy(webView)
+        for m in mirrors where !busy { busy = await isBusy(m.webView) }
+        if busy {
             // Ses bitince ya da form gönderilince süre baştan başlasın.
             lastUsed = .now
             return
@@ -189,7 +246,7 @@ final class Tab: Identifiable {
         guard let main = try? await webView.callAsyncJavaScript(PageWatch.isDirty, contentWorld: PageWatch.world) as? Bool
         else { return true }
         if main { return true }
-        for frame in editedFrames {
+        for (owner, frame) in editedFrames where owner === webView {
             // Kaldırılmış çerçeve hata verir; kaybedilecek bir şey kalmamıştır.
             let dirty = try? await webView.callAsyncJavaScript(PageWatch.isDirty, in: frame, contentWorld: PageWatch.world) as? Bool
             if dirty == true { return true }
@@ -228,12 +285,12 @@ final class Tab: Identifiable {
     }
 
     func pageReplaced() {
-        editedFrames = []
+        editedFrames.removeAll { $0.webView === webView }
         applyZoom()
     }
 
-    func formEdited(in frame: WKFrameInfo) {
-        if !frame.isMainFrame { editedFrames.append(frame) }
+    func formEdited(in frame: WKFrameInfo, of webView: WKWebView) {
+        if !frame.isMainFrame { editedFrames.append((webView, frame)) }
     }
 
     func processCrashed() {

@@ -41,6 +41,9 @@ struct Preferences: Codable, Equatable {
     var sleepEnabled = true
     var sleepMinutes = 15.0
     var showsLocalServers = true
+    var showsEnvironment = true
+    /// Kullanıcının işaretlediği siteler: "ornek.com" veya "localhost:3000".
+    var environments: [String: SiteEnvironment] = [:]
 
     init() {}
 
@@ -59,6 +62,8 @@ struct Preferences: Codable, Equatable {
         barStyle = read(.barStyle, barStyle)
         sleepEnabled = read(.sleepEnabled, sleepEnabled)
         showsLocalServers = read(.showsLocalServers, showsLocalServers)
+        showsEnvironment = read(.showsEnvironment, showsEnvironment)
+        environments = read(.environments, environments)
         sleepMinutes = max(0.05, read(.sleepMinutes, sleepMinutes))
     }
 

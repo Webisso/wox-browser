@@ -12,16 +12,18 @@ struct BrowserCommands: Commands {
         }
         CommandGroup(replacing: .newItem) {
             Button("Yeni Sekme") { browser?.newTab() }.keyboardShortcut("t")
+            Button("Yeni Geçici Pencere") { manager.openTemporaryWindow() }.keyboardShortcut("n", modifiers: [.command, .shift])
         }
         CommandGroup(replacing: .importExport) {
             Button("Yer İşaretlerini İçe Aktar…") { if let browser { BookmarkImporter.run(into: browser) } }
+                .disabled(browser?.isTemporary == true)
         }
         CommandGroup(replacing: .saveItem) {
             Button("Sekmeyi Kapat") { closeTab() }.keyboardShortcut("w")
         }
         CommandMenu("Yer İşaretleri") {
             Button("Sayfayı Çubuğa Ekle") { browser?.bookmarkActivePage() }
-                .keyboardShortcut("d").disabled(tab?.url == nil)
+                .keyboardShortcut("d").disabled(tab?.url == nil || browser?.isTemporary == true)
             Divider()
             Toggle("Yer İşareti Çubuğunu Göster", isOn: Bindable(manager.settings).values.showsBookmarkBar)
                 .keyboardShortcut("b", modifiers: [.command, .shift])
@@ -34,8 +36,6 @@ struct BrowserCommands: Commands {
             Button("Geri") { tab?.goBack() }.keyboardShortcut("[").disabled(tab?.canGoBack != true)
             Button("İleri") { tab?.goForward() }.keyboardShortcut("]").disabled(tab?.canGoForward != true)
             Button("Yenile") { tab?.reload() }.keyboardShortcut("r").disabled(tab?.url == nil)
-            Button("Önbelleksiz Yenile") { tab?.reloadIgnoringCache() }
-                .keyboardShortcut("r", modifiers: [.command, .shift]).disabled(tab?.url == nil)
             Divider()
             Button("Sayfada Bul…") { browser?.startFind() }.keyboardShortcut("f").disabled(tab?.webView == nil)
             Button("Sonrakini Bul") { browser?.find(forward: true) }
@@ -51,8 +51,7 @@ struct BrowserCommands: Commands {
             Button("Önceki Sekme") { browser?.selectNeighbor(-1) }.keyboardShortcut(.tab, modifiers: [.control, .shift])
         }
         CommandMenu("Geliştirici") {
-            Button("Web Denetçisi") { if let w = tab?.webView { Inspector.toggle(for: w) } }
-                .keyboardShortcut("i", modifiers: [.command, .option]).disabled(tab?.webView == nil)
+            DeveloperMenuItems(browser: browser, hasShortcuts: true)
         }
         CommandMenu("Profiller") {
             ProfileMenuItems(manager: manager, checked: manager.currentID)

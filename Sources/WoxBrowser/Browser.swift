@@ -15,6 +15,8 @@ final class Browser {
     let bookmarks: BookmarkStore
     let favicons: FaviconStore
     let settings: AppSettings
+    /// Kapanınca hiçbir şey saklamayan pencere.
+    let isTemporary: Bool
     @ObservationIgnored let configuration: WKWebViewConfiguration
     var showsPalette = false
 
@@ -35,12 +37,13 @@ final class Browser {
 
     /// `sessionFile` verilmezse hiçbir şey diske yazılmaz (testler için).
     init(sessionFile: JSONFile<Session>? = nil, bookmarks: BookmarkStore = BookmarkStore(),
-         favicons: FaviconStore = FaviconStore(), settings: AppSettings = AppSettings(),
+         favicons: FaviconStore = FaviconStore(), settings: AppSettings = AppSettings(), isTemporary: Bool = false,
          zoomFile: JSONFile<[String: Double]>? = nil,
          configuration: WKWebViewConfiguration = WebEngine.makeConfiguration(store: .nonPersistent())) {
         self.bookmarks = bookmarks
         self.favicons = favicons
         self.settings = settings
+        self.isTemporary = isTemporary
         self.configuration = configuration
         self.zoomFile = zoomFile
         zooms = zoomFile?.load() ?? [:]
@@ -192,8 +195,12 @@ final class Browser {
     }
 
     func bookmarkActivePage(in folder: Bookmark.ID? = nil) {
-        guard let url = active.url, !bookmarks.contains(url) else { return }
+        guard !isTemporary, let url = active.url, !bookmarks.contains(url) else { return }
         bookmarks.add(.link(active.displayTitle, url), to: folder)
+    }
+
+    var environment: SiteEnvironment {
+        settings.values.showsEnvironment ? .of(active.url, marked: settings.values.environments) : .hidden
     }
 
     // MARK: Sayfada bul

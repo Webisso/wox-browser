@@ -92,6 +92,88 @@ import Testing
         try await eventually("listeden düştü") { await l.refresh(); return !l.servers.contains { $0.port == 18743 } }
     }
 
+    @Test(arguments: [
+        ("http://localhost:3000/", SiteEnvironment.local), ("http://127.0.0.1", .local), ("http://192.168.1.5:80", .local),
+        ("http://172.32.0.1", .hidden), ("http://app.test", .local), ("https://staging.firma.com", .test),
+        ("https://api-dev.firma.com", .test), ("https://test.com", .hidden), ("https://firma.com", .hidden),
+        ("https://device.firma.com", .hidden), ("about:blank", .hidden),
+    ])
+    func environmentGuess(address: String, expected: SiteEnvironment) {
+        #expect(SiteEnvironment.of(URL(string: address), marked: [:]) == expected)
+    }
+
+    @Test func environmentMarks() {
+        let marks: [String: SiteEnvironment] = ["firma.com": .production, "localhost:3000": .hidden]
+        let env = { SiteEnvironment.of(URL(string: $0), marked: marks) }
+        #expect(env("https://FIRMA.com/x") == .production)
+        #expect(env("https://staging.firma.com") == .test)      // işaret yalnızca o adrese ait
+        #expect(env("http://localhost:3000") == .hidden && env("http://localhost:3001") == .local)
+    }
+
+    /// Yalnızca istenen sitenin verisi silinmeli.
+    @Test func deletesOnlyThisSite() async throws {
+        #expect(SiteData.matches("app.ornek.com", record: "ornek.com") && !SiteData.matches("baskaornek.com", record: "ornek.com"))
+        let store = WKWebsiteDataStore.nonPersistent()
+        let b = Browser(configuration: WebEngine.makeConfiguration(store: store))
+        for host in ["ornek.com", "diger.com"] {
+            let c = HTTPCookie(properties: [.domain: host, .path: "/", .name: "a", .value: "1", .expires: Date.now + 999])!
+            await store.httpCookieStore.setCookie(c)
+            let w = WebEngine.makeWebView(configuration: b.configuration)
+            w.loadHTMLString("<title>hazır</title>", baseURL: URL(string: "https://\(host)/")!)
+            try await eventually("sayfa") { w.title == "hazır" && !w.isLoading }
+            _ = try await w.evaluateJavaScript("localStorage.setItem('k','v')")
+        }
+        await SiteData.delete(.cookies, for: "app.ornek.com", in: store)
+        #expect(await store.httpCookieStore.allCookies().map(\.domain) == ["diger.com"])
+        #expect(await !SiteData.records(for: "ornek.com", .everything, in: store).isEmpty)       // yerel depo durur
+        await SiteData.delete(.everything, for: "ornek.com", in: store)
+        #expect(await SiteData.records(for: "ornek.com", .everything, in: store).isEmpty)
+        #expect(await !SiteData.records(for: "diger.com", .everything, in: store).isEmpty)
+    }
+
+    /// Her boyut sayfaya gerçek cihaz genişliğini bildirmeli; bağlantılar hepsinde birlikte açılmalı.
+    @Test func deviceSizes() async throws {
+        let site = try Site([
+            "a.html": "<title>A</title><meta name=viewport content='width=device-width'><a id=l href=b.html>b</a><input id=i>",
+            "b.html": "<title>B</title>b"])
+        let b = Browser(); let w = host(b); defer { w.close() }
+        let t = b.active
+        t.load(site["a.html"])
+        try await eventually("yüklendi") { t.title == "A" && !t.isLoading }
+        t.setDevices([.phone, .tablet, .laptop])
+        #expect(t.mirrors.map(\.device) == [.tablet, .laptop])
+        for d in t.devices {
+            let page = try #require(t.page(for: d)?.webView)
+            try await eventually("\(d.name) genişliği") {
+                guard let width = try? await page.evaluateJavaScript("document.title=='A' ? innerWidth : 0") as? Int else { return false }
+                return abs(width - Int(d.size.width)) <= 2
+            }
+        }
+        // Aynadaki bağlantı
+        _ = try await t.mirrors[0].webView.evaluateJavaScript("document.getElementById('l').click()")
+        try await eventually("hepsi B") { t.title == "B" && t.mirrors.allSatisfy { $0.webView.title == "B" } }
+        t.goBack()
+        try await eventually("hepsi geri döndü") { t.title == "A" && t.mirrors.allSatisfy { $0.webView.title == "A" && !$0.webView.isLoading } }
+
+        // Aynadaki dolu form da uyutmayı engeller; uyuyunca aynalar da bellekten çıkar.
+        let mirror = t.mirrors[0].webView
+        _ = try await mirror.evaluateJavaScript("document.getElementById('i').focus(); document.execCommand('insertText',false,'x')")
+        try await Task.sleep(for: .milliseconds(100))
+        b.newTab()
+        await t.sleepIfIdle()
+        #expect(t.webView != nil)
+        _ = try await mirror.evaluateJavaScript("document.getElementById('i').value=''")
+        await t.sleepIfIdle()
+        #expect(t.webView == nil && t.mirrors.isEmpty)
+        b.select(t)
+        #expect(t.mirrors.count == 2)
+
+        t.setDevices([])
+        #expect(t.mirrors.isEmpty && t.webView?.pageZoom == 1)
+        t.toggle(.phone); t.toggle(.phone)
+        #expect(t.devices.isEmpty)
+    }
+
     @Test func inspectorIsAvailable() {
         let b = Browser(); b.active.load(URL(string: "about:blank")!)
         #expect(b.active.webView!.isInspectable)

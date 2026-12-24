@@ -12,7 +12,13 @@ struct StartPage: View {
         let color = profile?.color
         ScrollView {
             VStack(spacing: 28) {
-                Text(profile?.name ?? "WoxBrowser").font(.system(size: 30, weight: .semibold, design: .rounded))
+                VStack(spacing: 8) {
+                    Text(browser.isTemporary ? "Geçici Pencere" : profile?.name ?? "WoxBrowser")
+                        .font(.system(size: 30, weight: .semibold, design: .rounded))
+                    if browser.isTemporary {
+                        Text("Çerezler, oturumlar ve sekmeler bu pencere kapanınca silinir.").foregroundStyle(.secondary)
+                    }
+                }
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField("\(browser.settings.values.searchEngine.name) ile ara veya adres yaz", text: $query)

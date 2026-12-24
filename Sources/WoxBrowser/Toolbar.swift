@@ -16,7 +16,15 @@ struct Toolbar: View {
                 IconButton("arrow.clockwise", "Yenile", enabled: tab.url != nil) { tab.reload() }
             }
 
+            let environment = browser.environment
             HStack(spacing: 4) {
+                if let color = environment.color {
+                    Text(environment.name).font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(environment == .test ? .black : .white)
+                        .padding(.horizontal, 7).frame(height: 18)
+                        .background(environment == .test ? color : color.mix(with: .black, by: 0.2), in: .capsule)
+                        .accessibilityLabel("Ortam: \(environment.name)")
+                }
                 AddressField(
                     tabID: tab.id,
                     text: tab.url?.absoluteString ?? "",
@@ -30,13 +38,21 @@ struct Toolbar: View {
                         .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(.secondary)
                         .help("Gerçek boyuta dön")
                 }
-                StarMenu()
+                if !browser.isTemporary { StarMenu() }
             }
-            .padding(.leading, 12)
+            .padding(.leading, environment.color == nil ? 12 : 6)
             .padding(.trailing, 4)
             .frame(height: 28)
             .background(.quaternary.opacity(0.6), in: .capsule)
             .padding(.horizontal, 4)
+
+            Menu { DeveloperMenuItems(browser: browser) } label: {
+                Image(systemName: "hammer").font(.system(size: 13, weight: .medium))
+                    .frame(width: 28, height: 28).contentShape(.circle)
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+            .help("Geliştirici")
+            .accessibilityLabel("Geliştirici")
 
             ProfileMenu(profileID: profileID)
         }
@@ -91,6 +107,7 @@ struct ProfileMenuItems: View {
             Toggle(p.name, isOn: Binding(get: { p.id == checked }, set: { _ in manager.openWindow(p.id) }))
         }
         Divider()
+        Button("Yeni Geçici Pencere") { manager.openTemporaryWindow() }
         Button("Yeni Profil…") { manager.askForNewProfile() }
         Button("Profilleri Yönet…") { manager.showSettings(.profiles) }
     }
