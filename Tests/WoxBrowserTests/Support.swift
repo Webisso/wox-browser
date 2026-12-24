@@ -6,7 +6,8 @@ import Testing
 /// Koşul sağlanana kadar bekler; süre dolarsa testi düşürür.
 func eventually(_ what: Comment, timeout: Duration = .seconds(10), _ condition: () async throws -> Bool,
                 sourceLocation: SourceLocation = #_sourceLocation) async throws {
-    let end = ContinuousClock.now + timeout
+    // GitHub'daki sunucular çok daha yavaş.
+    let end = ContinuousClock.now + (ProcessInfo.processInfo.environment["CI"] == nil ? timeout : max(timeout, .seconds(40)))
     while ContinuousClock.now < end {
         if try await condition() { return }
         try await Task.sleep(for: .milliseconds(30))

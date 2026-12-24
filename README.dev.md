@@ -13,7 +13,7 @@ Swift, SwiftUI (gerektiği yerde AppKit) ve sistemdeki WebKit. Harici bağımlı
 
 ## Başlangıç
 
-Xcode 27 gerekir.
+Xcode 26 veya üstü gerekir.
 
 ```bash
 git clone git@github.com:Webisso/wox-browser.git

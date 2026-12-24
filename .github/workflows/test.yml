@@ -9,14 +9,16 @@ permissions:
 concurrency:
   group: test-${{ github.ref }}
   cancel-in-progress: true
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
 jobs:
   test:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 30
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v5
+      # Sunucuda fare takılı sayıldığı için kaydırma çubuğu sayfadan yer alıyor.
+      - run: defaults write -g AppleShowScrollBars -string WhenScrolling
       - name: Testler
         run: |
           set -o pipefail
@@ -26,3 +28,18 @@ jobs:
         run: |
           lines=$(grep -E "error:|recorded an issue|↳ Zaman|Test run with|Fatal" test.log | sort -u | cut -c1-260 | head -40)
           echo "::error title=Kalan testler::${lines//$'\n'/%0A}"
+  paket:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: DMG derle
+        run: |
+          set -o pipefail
+          ./build.sh dmg 2>&1 | tee build.log
+          lipo dist/WoxBrowser.app/Contents/MacOS/WoxBrowser -verify_arch arm64 x86_64
+      - name: Derleme hatalarını özetle
+        if: failure()
+        run: |
+          lines=$(grep -E "error:" build.log | sort -u | cut -c1-300 | head -30)
+          echo "::error title=Derleme::${lines//$'\n'/%0A}"
