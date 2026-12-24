@@ -48,6 +48,24 @@ import Testing
         try await eventually("WKWebView bellekten çıktı") { w == nil }
     }
 
+    /// Sekme değişince doğru sayfa, alanı tam kaplayarak ve en üstte görünmeli.
+    @Test func switchingShowsRightPage() async throws {
+        let site = try Site(["k.html": "<title>K</title>", "y.html": "<title>Y</title>"])
+        let b = Browser(); let w = host(b); defer { w.close() }
+        let k = b.active; k.load(site["k.html"])
+        let y = b.newTab(url: site["y.html"])
+        try await eventually("yüklendi") { k.title == "K" && y.title == "Y" }
+        for tab in [k, y, k] {
+            b.select(tab)
+            let page = tab.webView!
+            try await eventually("yerleşti") { page.window === w && page.frame.height > 500 && page.frame.width == 1000 }
+            let center = page.convert(NSPoint(x: 500, y: 200), to: nil)
+            let hit = w.contentView!.hitTest(w.contentView!.superview!.convert(center, from: nil))
+            #expect(hit?.isDescendant(of: page) == true)
+            #expect((tab === k ? y : k).webView?.superview == nil)
+        }
+    }
+
     /// Gerçek fare olaylarıyla sürükleyerek sıralama.
     @Test func dragReorders() async throws {
         let b = Browser(); let t0 = b.active; let t1 = b.newTab(); let t2 = b.newTab()
