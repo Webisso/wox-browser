@@ -58,6 +58,19 @@ final class Browser {
         tab.discardWebView()
     }
 
+    func move(_ tab: Tab, to target: Int) {
+        guard let from = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
+        let to = min(max(target, 0), tabs.count - 1)
+        guard from != to else { return }
+        tabs.insert(tabs.remove(at: from), at: to)
+    }
+
+    /// Sonraki (+1) veya önceki (-1) sekme; uçlarda başa döner.
+    func selectNeighbor(_ step: Int) {
+        guard let i = tabs.firstIndex(where: { $0.id == activeID }) else { return }
+        select(tabs[(i + step + tabs.count) % tabs.count])
+    }
+
     // MARK: Adres çubuğu
 
     func focusAddress() { addressFocusRequest += 1 }

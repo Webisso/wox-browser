@@ -1,0 +1,81 @@
+import AppKit
+import Testing
+@testable import WoxBrowser
+
+@Suite struct TabTests {
+    @Test func openCloseSelect() {
+        let b = Browser(); let a = b.active
+        let c = b.newTab(url: URL(string: "about:blank"))
+        #expect(b.active === c)
+        b.select(a)
+        let d = b.newTab()                      // seçili sekmenin yanına açılır
+        #expect(b.tabs.map(\.id) == [a.id, d.id, c.id])
+        b.close(d)
+        #expect(b.active === c)
+        b.close(c)
+        #expect(b.active === a)
+        b.close(a)                              // son sekme kapanınca boş sekme kalır
+        #expect(b.tabs.count == 1 && b.active !== a && b.active.url == nil)
+    }
+
+    @Test func moveClampsAndNeighborsWrap() {
+        let b = Browser(); let t0 = b.active; let t1 = b.newTab(); let t2 = b.newTab()
+        b.move(t0, to: 99); #expect(b.tabs.map(\.id) == [t1.id, t2.id, t0.id])
+        b.move(t0, to: -5); #expect(b.tabs.map(\.id) == [t0.id, t1.id, t2.id])
+        #expect(b.active === t2)
+        b.selectNeighbor(1); #expect(b.active === t0)
+        b.selectNeighbor(-1); #expect(b.active === t2)
+    }
+
+    @Test func newWindowLinkOpensTab() async throws {
+        let site = try Site(["a.html": "<title>A</title><a id=l target=_blank href=b.html>b</a>", "b.html": "<title>B</title>"])
+        let b = Browser(); let a = b.active
+        a.load(site["a.html"])
+        try await eventually("A") { a.title == "A" && !a.isLoading }
+        _ = try await a.webView!.evaluateJavaScript("document.getElementById('l').click()")
+        try await eventually("B yeni sekmede") { b.tabs.count == 2 && b.active.title == "B" }
+        #expect(a.title == "A")
+    }
+
+    @Test func closingFreesWebView() async throws {
+        let b = Browser(); _ = host(b)
+        let site = try Site(["a.html": "<title>A</title>"])
+        let t = b.newTab(url: site["a.html"])
+        try await eventually("yüklendi") { t.title == "A" }
+        weak let w = t.webView
+        #expect(w != nil)
+        b.close(t)
+        try await eventually("WKWebView bellekten çıktı") { w == nil }
+    }
+
+    /// Gerçek fare olaylarıyla sürükleyerek sıralama.
+    @Test func dragReorders() async throws {
+        let b = Browser(); let t0 = b.active; let t1 = b.newTab(); let t2 = b.newTab()
+        let w = host(b)
+        try await eventually("sekmeler yerleşti") { areas(w).count == 3 && areas(w)[0].frame.width > 100 }
+        let first = areas(w)[0]
+        let p = first.convert(NSPoint(x: 40, y: 10), to: nil)
+        // Pencereden vuruş testi: tıklama gerçekten sekme alanına düşüyor mu?
+        #expect(w.contentView?.hitTest(w.contentView!.superview!.convert(p, from: nil)) === first)
+
+        first.mouseDown(with: mouse(.leftMouseDown, p, w))
+        #expect(b.active === t0)
+        for dx in stride(from: 20.0, through: 440, by: 60) {
+            first.mouseDragged(with: mouse(.leftMouseDragged, NSPoint(x: p.x + dx, y: p.y), w))
+            try await Task.sleep(for: .milliseconds(15))
+        }
+        first.mouseUp(with: mouse(.leftMouseUp, p, w))
+        #expect(b.tabs.map(\.id) == [t1.id, t2.id, t0.id])
+        #expect(!first.mouseDownCanMoveWindow)
+    }
+
+    private func areas(_ w: NSWindow) -> [TabMouseArea.Area] {
+        func all(_ v: NSView) -> [TabMouseArea.Area] { ((v as? TabMouseArea.Area).map { [$0] } ?? []) + v.subviews.flatMap(all) }
+        return all(w.contentView!).sorted { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }
+    }
+
+    private func mouse(_ type: NSEvent.EventType, _ p: NSPoint, _ w: NSWindow) -> NSEvent {
+        NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: 0, windowNumber: w.windowNumber,
+                           context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+    }
+}

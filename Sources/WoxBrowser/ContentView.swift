@@ -6,10 +6,12 @@ struct ContentView: View {
     var body: some View {
         @Bindable var browser = browser
         VStack(spacing: 0) {
+            TabStrip()
             Toolbar()
             Divider()
             page
         }
+        .ignoresSafeArea(edges: .top)
         .navigationTitle(browser.active.displayTitle)
         .alert(browser.message ?? "", isPresented: Binding(
             get: { browser.message != nil },

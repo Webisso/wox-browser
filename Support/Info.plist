@@ -3,6 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key><string>tr</string>
+	<key>CFBundleLocalizations</key><array><string>tr</string></array>
 	<key>CFBundleExecutable</key><string>WoxBrowser</string>
 	<key>CFBundleIdentifier</key><string>local.woxbrowser</string>
 	<key>CFBundleName</key><string>WoxBrowser</string>
