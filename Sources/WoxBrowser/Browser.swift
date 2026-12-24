@@ -12,12 +12,44 @@ final class Browser {
     /// Her artışta adres çubuğu odaklanır.
     private(set) var addressFocusRequest = 0
 
-    init() {
-        let first = Tab()
-        activeID = first.id
-        first.browser = self
-        tabs = [first]
-        addressFocusRequest = 1
+    @ObservationIgnored private let sessionFile: JSONFile<Session>?
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
+
+    /// `sessionFile` verilmezse hiçbir şey diske yazılmaz (testler için).
+    init(sessionFile: JSONFile<Session>? = nil) {
+        self.sessionFile = sessionFile
+        let saved = sessionFile?.load()
+        var restored = saved?.tabs.map { Tab(url: $0.url, title: $0.title) } ?? []
+        if restored.isEmpty { restored = [Tab()] }
+        let index = min(max(saved?.activeIndex ?? 0, 0), restored.count - 1)
+        activeID = restored[index].id
+        tabs = restored
+        for tab in tabs { tab.browser = self }
+        // Yalnızca seçili sekme yüklenir; diğerleri tıklanana kadar uykuda kalır.
+        active.wake()
+        if active.url == nil { addressFocusRequest = 1 }
+    }
+
+    // MARK: Oturum
+
+    var session: Session {
+        Session(tabs: tabs.map { .init(url: $0.url, title: $0.title) },
+                activeIndex: tabs.firstIndex { $0.id == activeID } ?? 0)
+    }
+
+    /// Art arda gelen değişiklikleri birleştirip bir saniye sonra yazar.
+    func sessionChanged() {
+        guard sessionFile != nil, pendingSave == nil else { return }
+        pendingSave = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            self?.saveSession()
+        }
+    }
+
+    func saveSession() {
+        pendingSave?.cancel()
+        pendingSave = nil
+        do { try sessionFile?.save(session) } catch { NSLog("Oturum kaydedilemedi: \(error)") }
     }
 
     var active: Tab { tabs.first { $0.id == activeID } ?? tabs[0] }
@@ -44,10 +76,13 @@ final class Browser {
         let index = tabs.firstIndex { $0.id == activeID } ?? tabs.count - 1
         tabs.insert(tab, at: index + 1)
         if selected { select(tab) }
+        sessionChanged()
     }
 
     func select(_ tab: Tab) {
         activeID = tab.id
+        tab.wake()
+        sessionChanged()
     }
 
     func close(_ tab: Tab) {
@@ -56,6 +91,7 @@ final class Browser {
         tabs.remove(at: index)
         if activeID == tab.id { select(tabs[min(index, tabs.count - 1)]) }
         tab.discardWebView()
+        sessionChanged()
     }
 
     func move(_ tab: Tab, to target: Int) {
@@ -63,6 +99,7 @@ final class Browser {
         let to = min(max(target, 0), tabs.count - 1)
         guard from != to else { return }
         tabs.insert(tabs.remove(at: from), at: to)
+        sessionChanged()
     }
 
     /// Sonraki (+1) veya önceki (-1) sekme; uçlarda başa döner.

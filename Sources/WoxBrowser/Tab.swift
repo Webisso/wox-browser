@@ -11,8 +11,8 @@ final class Tab: Identifiable {
 
     let id = UUID()
     private(set) var webView: WKWebView?
-    private(set) var url: URL?
-    private(set) var title = ""
+    private(set) var url: URL? { didSet { if url != oldValue { browser?.sessionChanged() } } }
+    private(set) var title = "" { didSet { if title != oldValue { browser?.sessionChanged() } } }
     private(set) var isLoading = false
     private(set) var progress = 0.0
     private(set) var failure: Failure?
@@ -44,6 +44,11 @@ final class Tab: Identifiable {
         } else {
             webView?.load(URLRequest(url: url))
         }
+    }
+
+    /// Uykudaki sekmeyi adresinden yeniden yükler.
+    func wake() {
+        if webView == nil, let url { load(url) }
     }
 
     /// Hata ekranındayken "geri", hatadan önceki sayfaya döner.
@@ -91,7 +96,11 @@ final class Tab: Identifiable {
                 }
             },
             webView.observe(\.title) { [weak self] w, _ in
-                MainActor.assumeIsolated { self?.title = w.title ?? "" }
+                MainActor.assumeIsolated {
+                    // Uyanırken yeni başlık gelene kadar eskisi kalsın.
+                    guard let self, let title = w.title, !title.isEmpty || !w.isLoading else { return }
+                    self.title = title
+                }
             },
             webView.observe(\.isLoading) { [weak self] w, _ in
                 MainActor.assumeIsolated { self?.isLoading = w.isLoading }
