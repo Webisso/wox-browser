@@ -17,4 +17,12 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v5
-      - run: ./build.sh test
+      - name: Testler
+        run: |
+          set -o pipefail
+          WOX_TEST_FLAGS=--no-parallel ./build.sh test 2>&1 | tee test.log
+      - name: Kalan testleri özetle
+        if: failure()
+        run: |
+          lines=$(grep -E "error:|recorded an issue|↳ Zaman|Test run with|Fatal" test.log | sort -u | cut -c1-260 | head -40)
+          echo "::error title=Kalan testler::${lines//$'\n'/%0A}"

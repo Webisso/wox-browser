@@ -15,7 +15,7 @@ fi
 if [[ "${1:-}" == test ]]; then
   # Yarıda kesilen tur da başarılı çıkış kodu verebiliyor; özet satırını arıyoruz.
   check() { tee /dev/stderr | grep -q "Test run with .* passed"; }
-  swift test --scratch-path .build-test 2>&1 | check
+  swift test --scratch-path .build-test ${WOX_TEST_FLAGS:-} 2>&1 | check
   WOX_DIALOG=1 swift test --scratch-path .build-test --skip-build --filter editorDialog 2>&1 | check
   exit
 fi
