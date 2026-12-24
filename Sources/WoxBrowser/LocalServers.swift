@@ -91,6 +91,8 @@ final class LocalServers {
 
     nonisolated static func isDeveloperProcess(_ path: String) -> Bool {
         if ["/System/", "/usr/libexec/", "/usr/sbin/"].contains(where: path.hasPrefix) { return false }
+        // Uygulamaların arka plan yardımcıları (Figma, editör eklentileri…); Herd PHP'yi buradan çalıştırır.
+        if let r = path.range(of: "/Library/Application Support/") { return path[r.upperBound...].hasPrefix("Herd") }
         guard let r = path.range(of: "/Applications/") else { return true }
         return allowedApps.contains { path[r.upperBound...].hasPrefix($0) }
     }
@@ -123,7 +125,11 @@ final class LocalServers {
         for scheme in ["http", "https"] {
             var s = server
             s.scheme = scheme
-            guard let (data, response) = try? await session.data(from: s.url), response is HTTPURLResponse else { continue }
+            guard let (data, response) = try? await session.data(from: s.url), let status = (response as? HTTPURLResponse)?.statusCode else { continue }
+            // 400: çoğunlukla HTTPS portuna düz HTTP ile gidilmiştir.
+            if scheme == "http", status == 400 { continue }
+            // Valet gibi araçların genel sunucusu; projeler ad.test adresinden açılır.
+            if server.port < 1024, status >= 400 { return nil }
             s.title = title(in: String(decoding: data.prefix(100_000), as: UTF8.self))
             return s
         }

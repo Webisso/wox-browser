@@ -14,6 +14,20 @@ Xcode'da açmak için `Package.swift` dosyasını aç.
 - **Site verileri:** her profilin ayrı bir WebKit deposu var (`~/Library/WebKit/local.woxbrowser`)
 - **Deneme verisiyle açma:** `open dist/WoxBrowser.app --args -dataDir /bir/klasör`
 
+## Geliştirici özellikleri
+
+| Kısayol | Ne yapar |
+|---|---|
+| ⌘K | Komut paleti: sekme, komut, yer işareti, yerel sunucu, profil |
+| ⌥⌘I | Web Denetçisi |
+| ⌥⌘R | Ekran boyutları (telefon, tablet, masaüstü yan yana) |
+| ⇧⌘R | Önbelleksiz yenile |
+| ⇧⌘N | Geçici pencere |
+| ⌘F, ⌘G | Sayfada bul |
+| ⌘+, ⌘−, ⌘0 | Yakınlaştırma (site başına) |
+
+## Dosyalar
+
 | Dosya | Görevi |
 |---|---|
 | `Browser.swift` | Sekme listesi, oturum, uyutma zamanlayıcısı |
@@ -23,3 +37,7 @@ Xcode'da açmak için `Package.swift` dosyasını aç.
 | `TabDelegate.swift` | WebKit olayları, yeni pencere, sayfa uyarıları |
 | `PageWatch.swift` | Doldurulmuş formları izleyen betik |
 | `BookmarkImport.swift` | HTML yer işareti okuyucu |
+| `LocalServers.swift` | Çalışan yerel sunucuları bulur |
+| `DeviceStage.swift` | Ekran boyutu görünümü |
+| `SiteTools.swift` | Ortam şeridi, site verisi silme, geliştirici menüsü |
+| `CommandPalette.swift` | ⌘K paleti |

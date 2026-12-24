@@ -70,6 +70,8 @@ import Testing
         #expect(LocalServers.isDeveloperProcess("/opt/homebrew/bin/node"))
         #expect(LocalServers.isDeveloperProcess("/Applications/Docker.app/Contents/MacOS/com.docker.backend"))
         #expect(!LocalServers.isDeveloperProcess("/Applications/Spotify.app/Contents/MacOS/Spotify"))
+        #expect(!LocalServers.isDeveloperProcess("/Users/a/Library/Application Support/Figma/FigmaAgent.app/Contents/MacOS/figma_agent"))
+        #expect(LocalServers.isDeveloperProcess("/Users/a/Library/Application Support/Herd/bin/php84"))
         #expect(!LocalServers.isDeveloperProcess("/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter"))
         #expect(LocalServers.title(in: "<head><TITLE lang=tr> Benim App </TITLE>") == "Benim App")
     }
