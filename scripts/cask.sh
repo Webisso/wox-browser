@@ -2,6 +2,7 @@
 # Homebrew tarifini yazar: scripts/cask.sh <sürüm> <dmg'nin sha256 özeti>
 set -euo pipefail
 [[ "$1" =~ ^[0-9.]+$ && "$2" =~ ^[0-9a-f]{64}$ ]]
+mkdir -p "$(dirname "$0")/../Casks"
 cat > "$(dirname "$0")/../Casks/wox-browser.rb" <<EOF
 cask "wox-browser" do
   version "$1"
