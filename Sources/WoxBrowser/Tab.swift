@@ -25,6 +25,9 @@ final class Tab: Identifiable {
     private var historyBack = false
     private var historyForward = false
 
+    /// Bulunduğu sekme grubu.
+    var groupID: TabGroup.ID?
+
     /// En son seçili olduğu (ya da ses çaldığı/formu dolu görüldüğü) an.
     @ObservationIgnored var lastUsed = Date.now
     /// Kullanıcının yazı yazdığı alt çerçeveler (iframe).

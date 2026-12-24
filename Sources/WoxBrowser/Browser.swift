@@ -5,7 +5,10 @@ import WebKit
 /// Bir profilin penceresinin durumu: sekmeler ve hangisinin seçili olduğu.
 @Observable
 final class Browser {
-    private(set) var tabs: [Tab] = []
+    var tabs: [Tab] = []
+    var groups: [TabGroup] = []
+    /// Adı ve rengi düzenlenen grup.
+    var editingGroup: TabGroup.ID?
     private(set) var activeID: Tab.ID
     /// Kullanıcıya gösterilecek kısa bilgi.
     var message: String?
@@ -62,6 +65,11 @@ final class Browser {
         activeID = restored[index].id
         tabs = restored
         for tab in tabs { tab.browser = self }
+        if let saved, let old = saved.groups {
+            groups = old
+            for (tab, s) in zip(tabs, saved.tabs) { tab.groupID = s.group }
+            tidyGroups()
+        }
         PageWatch.setScripts(on: configuration.userContentController, extra: DarkPages.userScript(settings.values))
         bookmarks.onError = { [weak self] in self?.message = $0 }
         // Yalnızca seçili sekme yüklenir; diğerleri tıklanana kadar uykuda kalır.
@@ -72,8 +80,9 @@ final class Browser {
     // MARK: Oturum
 
     var session: Session {
-        Session(tabs: tabs.map { .init(url: $0.url, title: $0.title) },
-                activeIndex: tabs.firstIndex { $0.id == activeID } ?? 0)
+        Session(tabs: tabs.map { .init(url: $0.url, title: $0.title, group: $0.groupID) },
+                activeIndex: tabs.firstIndex { $0.id == activeID } ?? 0,
+                groups: groups.isEmpty ? nil : groups)
     }
 
     /// Art arda gelen değişiklikleri birleştirip bir saniye sonra yazar.
@@ -98,7 +107,8 @@ final class Browser {
     @discardableResult
     func newTab(url: URL? = nil, select selected: Bool = true) -> Tab {
         let tab = Tab()
-        insert(tab, select: selected)
+        // Sayfadan açılan bağlantı aynı grupta kalır, boş yeni sekme grubun dışında açılır.
+        insert(tab, select: selected, inGroup: url != nil)
         if let url {
             tab.load(url)
         } else {
@@ -113,7 +123,7 @@ final class Browser {
         if let open = tabs.first(where: { $0.internalPage == page }) { return select(open) }
         if active.url == nil, active.webView == nil { return active.load(page.url) }
         let tab = Tab()
-        insert(tab, select: false)
+        insert(tab, select: false, inGroup: false)
         tab.load(page.url)
         select(tab)
     }
@@ -122,12 +132,15 @@ final class Browser {
     func adopt(_ webView: WKWebView, url: URL?) {
         let tab = Tab(url: url)
         tab.attach(webView)
-        insert(tab, select: true)
+        insert(tab, select: true, inGroup: true)
     }
 
-    private func insert(_ tab: Tab, select selected: Bool) {
+    private func insert(_ tab: Tab, select selected: Bool, inGroup: Bool) {
         tab.browser = self
-        let index = tabs.firstIndex { $0.id == activeID } ?? tabs.count - 1
+        let group = active.groupID
+        if inGroup { tab.groupID = group }
+        let index = (inGroup || group == nil ? nil : tabs.lastIndex { $0.groupID == group })
+            ?? tabs.firstIndex { $0.id == activeID } ?? tabs.count - 1
         tabs.insert(tab, at: index + 1)
         if selected { select(tab) }
         sessionChanged()
@@ -137,6 +150,7 @@ final class Browser {
         active.lastUsed = .now
         if activeID != tab.id { isFinding = false; findFailed = false }
         activeID = tab.id
+        if let g = group(tab.groupID), g.isCollapsed { edit(g.id) { $0.isCollapsed = false } }
         tab.lastUsed = .now
         tab.wake()
         sessionChanged()
@@ -146,21 +160,19 @@ final class Browser {
         guard let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
         if tabs.count == 1 { newTab() }
         tabs.remove(at: index)
-        if activeID == tab.id { select(tabs[min(index, tabs.count - 1)]) }
+        if activeID == tab.id {
+            // Daraltılmış grupları açmadan en yakın sekmeye geç.
+            let visible = Set(visibleTabs.map(\.id))
+            select(tabs[index...].first { visible.contains($0.id) } ?? tabs[..<index].last { visible.contains($0.id) }
+                ?? tabs[min(index, tabs.count - 1)])
+        }
         tab.discardWebView()
-        sessionChanged()
+        tidyGroups()
     }
 
-    func move(_ tab: Tab, to target: Int) {
-        guard let from = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
-        let to = min(max(target, 0), tabs.count - 1)
-        guard from != to else { return }
-        tabs.insert(tabs.remove(at: from), at: to)
-        sessionChanged()
-    }
-
-    /// Sonraki (+1) veya önceki (-1) sekme; uçlarda başa döner.
+    /// Sonraki (+1) veya önceki (-1) görünür sekme; uçlarda başa döner.
     func selectNeighbor(_ step: Int) {
+        let tabs = visibleTabs
         guard let i = tabs.firstIndex(where: { $0.id == activeID }) else { return }
         select(tabs[(i + step + tabs.count) % tabs.count])
     }

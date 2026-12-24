@@ -20,8 +20,8 @@ import Testing
 
     @Test func moveClampsAndNeighborsWrap() {
         let b = Browser(); let t0 = b.active; let t1 = b.newTab(); let t2 = b.newTab()
-        b.move(t0, to: 99); #expect(b.tabs.map(\.id) == [t1.id, t2.id, t0.id])
-        b.move(t0, to: -5); #expect(b.tabs.map(\.id) == [t0.id, t1.id, t2.id])
+        b.place(t0, at: 99, in: nil); #expect(b.tabs.map(\.id) == [t1.id, t2.id, t0.id])
+        b.place(t0, at: -5, in: nil); #expect(b.tabs.map(\.id) == [t0.id, t1.id, t2.id])
         #expect(b.active === t2)
         b.selectNeighbor(1); #expect(b.active === t0)
         b.selectNeighbor(-1); #expect(b.active === t2)
@@ -85,6 +85,35 @@ import Testing
         first.mouseUp(with: mouse(.leftMouseUp, p, w))
         #expect(b.tabs.map(\.id) == [t1.id, t2.id, t0.id])
         #expect(!first.mouseDownCanMoveWindow)
+    }
+
+    /// Gerçek fare olaylarıyla: sekme gruba girer, çıkar; başlığa tıklayınca grup daralır.
+    @Test func dragIntoAndOutOfGroup() async throws {
+        let b = Browser(); let t0 = b.active; let t1 = b.newTab(); let t2 = b.newTab()
+        let g = b.makeGroup(with: t0, name: "İş"); b.move(t1, toGroup: g)
+        let w = host(b); defer { w.close() }
+        try await eventually("yerleşti") { areas(w).count == 4 && areas(w)[1].frame.width > 100 }
+        func drag(_ area: TabMouseArea.Area, _ dx: CGFloat) async throws {
+            let p = area.convert(NSPoint(x: 10, y: 10), to: nil)
+            area.mouseDown(with: mouse(.leftMouseDown, p, w))
+            for i in 1...8 {
+                area.mouseDragged(with: mouse(.leftMouseDragged, NSPoint(x: p.x + dx * CGFloat(i) / 8, y: p.y), w))
+                try await Task.sleep(for: .milliseconds(15))
+            }
+            area.mouseUp(with: mouse(.leftMouseUp, p, w))
+            try await Task.sleep(for: .milliseconds(300))
+        }
+        try await drag(areas(w)[3], -90)
+        #expect(t2.groupID == g && b.tabs.map(\.id) == [t0.id, t1.id, t2.id])
+        try await drag(areas(w)[3], 90)
+        #expect(t2.groupID == nil && b.tabs.map(\.id) == [t0.id, t1.id, t2.id])
+        try await drag(areas(w)[0], 260)                     // başlık bütün grubu taşır
+        #expect(b.tabs.map(\.id) == [t2.id, t0.id, t1.id] && t0.groupID == g && t1.groupID == g)
+        let chip = areas(w)[1], p = chip.convert(NSPoint(x: 5, y: 10), to: nil)
+        b.select(t1)
+        chip.mouseDown(with: mouse(.leftMouseDown, p, w)); chip.mouseUp(with: mouse(.leftMouseUp, p, w))
+        #expect(b.group(g)?.isCollapsed == true && b.active === t2)
+        try await eventually("sekmeler gizlendi") { areas(w).count == 2 }
     }
 
     private func areas(_ w: NSWindow) -> [TabMouseArea.Area] {

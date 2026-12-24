@@ -156,7 +156,7 @@ enum PaletteItems {
         return ([(nil as Profile?, browser)] + others.map { ($0.profile, $0.browser) }).flatMap { profile, b in
             b.tabs.filter { !(b === browser && $0.id == b.activeID) }.map { tab in
                 PaletteItem(id: "sekme-\(tab.id)", title: tab.displayTitle,
-                            subtitle: [profile?.name, tab.url?.host(percentEncoded: false)].compactMap(\.self).joined(separator: " · "),
+                            subtitle: [profile?.name, b.group(tab.groupID)?.displayName, tab.url?.host(percentEncoded: false)].compactMap(\.self).joined(separator: " · "),
                             icon: tab.isSleeping ? .sleeping : .site(tab.url)) {
                     if let profile { manager.openWindow(profile.id) }
                     b.select(tab)
@@ -173,6 +173,7 @@ enum PaletteItems {
             command("Yeni Sekme", "plus", "⌘T") { b.newTab() },
             command("Yeni Geçici Pencere", "eyeglasses", "⇧⌘N") { m.openTemporaryWindow() },
         ]
+        list.append(command("Sekmeyi Yeni Gruba Ekle", "plus.rectangle.on.folder", "⌥⌘G") { b.startGroup(with: b.active) })
         if b.active.url != nil {
             list += [
                 command("Sekmeyi Kapat", "xmark", "⌘W") { b.close(b.active) },

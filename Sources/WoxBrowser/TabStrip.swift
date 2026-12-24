@@ -8,28 +8,68 @@ struct TabStrip: View {
     @Environment(Browser.self) private var browser
     @State private var drag: Drag?
 
+    /// `id` bir sekme ya da bütünüyle taşınan bir gruptur.
     private struct Drag {
-        let id: Tab.ID
-        let startIndex: Int
+        let id: UUID
+        let startLeft: CGFloat
         var translation: CGFloat
+    }
+
+    private enum Piece: Identifiable {
+        case header(TabGroup, count: Int), tab(Tab)
+        var id: UUID {
+            switch self {
+            case .header(let g, _): g.id
+            case .tab(let t): t.id
+            }
+        }
+    }
+
+    /// Soldan sağa grup başlıkları ve görünen sekmeler.
+    private var pieces: [Piece] {
+        var last: TabGroup.ID?
+        return browser.tabs.flatMap { tab -> [Piece] in
+            defer { last = tab.groupID }
+            guard let g = browser.group(tab.groupID) else { return [.tab(tab)] }
+            let header: [Piece] = last == g.id ? [] : [.header(g, count: browser.tabs(in: g.id).count)]
+            return header + (g.isCollapsed ? [] : [.tab(tab)])
+        }
+    }
+
+    private func layout(_ pieces: [Piece], available: CGFloat) -> StripLayout {
+        var headers: CGFloat = 0, count = 0
+        for p in pieces {
+            switch p {
+            case .header(let g, let n): headers += GroupChip.width(g, count: n)
+            case .tab: count += 1
+            }
+        }
+        let width = min(220, max(44, (available - headers) / CGFloat(max(count, 1))))
+        return StripLayout(items: pieces.map { p in
+            switch p {
+            case .header(let g, let n): .init(id: g.id, group: g.id, hidden: g.isCollapsed ? n : 0, width: GroupChip.width(g, count: n))
+            case .tab(let t): .init(id: t.id, group: t.groupID, width: width)
+            }
+        })
     }
 
     var body: some View {
         GeometryReader { g in
             let available = g.size.width - Self.trafficLights - 28 - 40
-            let width = min(220, max(44, available / CGFloat(max(browser.tabs.count, 1))))
+            let pieces = pieces
+            let layout = layout(pieces, available: available)
             HStack(spacing: 0) {
                 ScrollViewReader { scroller in
                     ScrollView(.horizontal) {
                         HStack(spacing: 0) {
-                            ForEach(browser.tabs) { tab in
-                                item(tab, width: width).id(tab.id)
+                            ForEach(Array(zip(pieces, layout.items)), id: \.0.id) { piece, item in
+                                view(piece, item, layout).id(piece.id)
                             }
                         }
                     }
                     .scrollIndicators(.never)
                     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-                    .frame(width: min(max(available, 0), width * CGFloat(browser.tabs.count)))
+                    .frame(width: min(max(available, 0), layout.total))
                     .onChange(of: browser.activeID) { _, id in
                         if drag == nil { scroller.scrollTo(id) }
                     }
@@ -43,32 +83,55 @@ struct TabStrip: View {
         .frame(height: Self.height)
     }
 
-    private func item(_ tab: Tab, width: CGFloat) -> some View {
-        let dragging = drag?.id == tab.id
-        return TabItem(
-            tab: tab, isActive: tab.id == browser.activeID, width: width,
-            onPress: { browser.select(tab) },
-            onDrag: { translation in
-                guard let index = browser.tabs.firstIndex(where: { $0.id == tab.id }) else { return }
-                var d = drag ?? Drag(id: tab.id, startIndex: index, translation: 0)
-                d.translation = translation
-                let target = d.startIndex + Int((translation / width).rounded())
-                withAnimation(.snappy(duration: 0.18)) { browser.move(tab, to: target) }
-                drag = d
-            },
-            onRelease: { withAnimation(.snappy(duration: 0.18)) { drag = nil } },
-            onClose: { browser.close(tab) }
-        )
-        .offset(x: dragging ? offset(tab, width: width) : 0)
+    private func view(_ piece: Piece, _ item: StripLayout.Item, _ layout: StripLayout) -> some View {
+        let dragging = drag != nil && (drag?.id == item.id || drag?.id == item.group)
+        return Group {
+            switch piece {
+            case .header(let g, let count):
+                GroupChip(group: g, count: count, width: item.width, browser: browser,
+                          onDrag: { dragged(g.id, by: $0, layout) }, onRelease: released)
+            case .tab(let tab):
+                TabItem(
+                    tab: tab, isActive: tab.id == browser.activeID, width: item.width,
+                    onPress: { browser.select(tab) },
+                    onDrag: { dx in
+                        // Tek sekmeli grubun sekmesi grubuyla birlikte taşınır.
+                        if let g = tab.groupID, drag?.id != tab.id, browser.tabs(in: g).count == 1 { dragged(g, by: dx, layout) } else { dragged(tab.id, by: dx, layout) }
+                    },
+                    onRelease: released,
+                    onClose: { browser.close(tab) },
+                    menu: { TabMenu.make(for: tab, in: browser) }
+                )
+            }
+        }
+        .frame(height: Self.height)
+        .overlay(alignment: .bottom) {
+            if let g = browser.group(item.group) {
+                Rectangle().fill(g.color.color).frame(height: 2).padding(.bottom, 1).padding(.leading, item.isHeader ? 4 : 0).allowsHitTesting(false)
+            }
+        }
+        // Sıra değiştikçe sürüklenenin fareyi takip etmesi için kalan kayma.
+        .offset(x: dragging ? drag.map { $0.startLeft + $0.translation - layout.left(of: $0.id) } ?? 0 : 0)
         .zIndex(dragging ? 1 : 0)
         .transaction { if dragging { $0.animation = nil } }
     }
 
-    /// Sıra değiştikçe sekmenin fareyi takip etmesi için kalan kayma.
-    private func offset(_ tab: Tab, width: CGFloat) -> CGFloat {
-        guard let drag, let index = browser.tabs.firstIndex(where: { $0.id == tab.id }) else { return 0 }
-        return drag.translation - CGFloat(index - drag.startIndex) * width
+    private func dragged(_ id: UUID, by translation: CGFloat, _ layout: StripLayout) {
+        var d = drag.flatMap { $0.id == id ? $0 : nil } ?? Drag(id: id, startLeft: layout.left(of: id), translation: 0)
+        d.translation = translation
+        let left = d.startLeft + translation
+        withAnimation(.snappy(duration: 0.18)) {
+            if let tab = browser.tabs.first(where: { $0.id == id }) {
+                let drop = layout.dropTab(id, left: left)
+                browser.place(tab, at: drop.index, in: drop.group)
+            } else {
+                browser.placeGroup(id, at: layout.dropGroup(id, left: left))
+            }
+        }
+        drag = d
     }
+
+    private func released() { withAnimation(.snappy(duration: 0.18)) { drag = nil } }
 }
 
 private struct TabItem: View {
@@ -79,6 +142,7 @@ private struct TabItem: View {
     let onDrag: (CGFloat) -> Void
     let onRelease: () -> Void
     let onClose: () -> Void
+    let menu: () -> NSMenu
     @State private var hovering = false
 
     var body: some View {
@@ -104,7 +168,7 @@ private struct TabItem: View {
             .padding(.leading, 10)
             .padding(.trailing, showsClose ? 24 : 8)
 
-            TabMouseArea(onPress: onPress, onDrag: onDrag, onRelease: onRelease, onMiddleClick: onClose)
+            TabMouseArea(onPress: onPress, onDrag: onDrag, onRelease: onRelease, onMiddleClick: onClose, onRightClick: menu)
 
             if showsClose {
                 Button(action: onClose) {
@@ -138,6 +202,10 @@ struct TabMouseArea: NSViewRepresentable {
     var onDrag: (CGFloat) -> Void
     var onRelease: () -> Void
     var onMiddleClick: () -> Void
+    /// Sürüklemeden bırakılınca.
+    var onClick: () -> Void = {}
+    /// Dönen menü imlecin yanında açılır.
+    var onRightClick: () -> NSMenu? = { nil }
 
     func makeNSView(context: Context) -> Area { Area() }
     func updateNSView(_ v: Area, context: Context) { v.actions = self }
@@ -150,7 +218,12 @@ struct TabMouseArea: NSViewRepresentable {
         override var mouseDownCanMoveWindow: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+        override func rightMouseDown(with event: NSEvent) {
+            if let menu = actions?.onRightClick() { NSMenu.popUpContextMenu(menu, with: event, for: self) }
+        }
+
         override func mouseDown(with event: NSEvent) {
+            if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
             startX = event.locationInWindow.x
             dragging = false
             actions?.onPress()
@@ -165,7 +238,7 @@ struct TabMouseArea: NSViewRepresentable {
         }
 
         override func mouseUp(with event: NSEvent) {
-            if dragging { actions?.onRelease() }
+            if dragging { actions?.onRelease() } else if startX != nil { actions?.onClick() }
             startX = nil
             dragging = false
         }

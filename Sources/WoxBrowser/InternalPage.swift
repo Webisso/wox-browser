@@ -73,6 +73,7 @@ struct MainMenuItems: View {
         let tab = browser.active
         Button("Yeni Sekme", systemImage: "plus") { browser.newTab() }
         Button("Yeni Geçici Pencere", systemImage: "eyeglasses") { manager.openTemporaryWindow() }
+        Menu("Sekme Grupları", systemImage: "rectangle.on.rectangle") { TabGroupMenuItems(browser: browser) }
         Divider()
         Button("Geçmiş", systemImage: "clock") { browser.show(.history) }
         Button("İndirilenler", systemImage: "arrow.down.circle") { browser.show(.downloads) }

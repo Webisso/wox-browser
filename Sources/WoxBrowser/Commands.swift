@@ -51,6 +51,8 @@ struct BrowserCommands: Commands {
             Button("Uzaklaştır") { browser?.zoom(-1) }.keyboardShortcut("-").disabled(tab?.url == nil)
             Button("Gerçek Boyut") { browser?.zoom(0) }.keyboardShortcut("0").disabled(tab?.url == nil)
             Divider()
+            TabGroupMenuItems(browser: browser, hasShortcuts: true)
+            Divider()
             Button("Sonraki Sekme") { browser?.selectNeighbor(1) }.keyboardShortcut(.tab, modifiers: .control)
             Button("Önceki Sekme") { browser?.selectNeighbor(-1) }.keyboardShortcut(.tab, modifiers: [.control, .shift])
         }

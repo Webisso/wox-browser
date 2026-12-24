@@ -18,6 +18,7 @@ Xcode'da açmak için `Package.swift` dosyasını aç.
 
 | Kısayol | Ne yapar |
 |---|---|
+| ⌥⌘G | Sekmeyi yeni gruba ekle (sekmeye sağ tıklayınca da) |
 | ⌘K | Komut paleti: sekme, komut, yer işareti, yerel sunucu, profil |
 | ⌥⌘I | Web Denetçisi |
 | ⌥⌘R | Ekran boyutları (telefon, tablet, masaüstü yan yana) |
@@ -61,3 +62,4 @@ Renk seçici, yazı tipi bilgisi, cetvel, form doldurma ve reklam engelleme Ara�
 | `PageTools.swift`, `PageOverlay.swift`, `Screenshot.swift`, `FormFiller.swift` | Araçlar menüsü |
 | `InternalPage.swift` | Sekmede açılan kendi sayfalarımız ve ayarlar menüsü |
 | `Support/ikon/` | Logonun çizimi; değişince `olustur.sh` çalıştırılır |
+| `TabGroups.swift` | Sekme grupları: kurallar, şerit yerleşimi, başlık ve menüler |
