@@ -212,8 +212,42 @@ struct TabMouseArea: NSViewRepresentable {
 
     final class Area: NSView {
         var actions: TabMouseArea?
-        private var startX: CGFloat?
+        private var startX: CGFloat? { didSet { updateMovability() } }
+        private var isHovered = false { didSet { updateMovability() } }
         private var dragging = false
+
+        /// Şerit başlık çubuğunun yerinde olduğu için macOS, sekme sürüklenirken pencereyi de taşımaya
+        /// başlayabiliyor; `mouseDownCanMoveWindow` buna yetmiyor. Fare sekmenin üstündeyken ya da
+        /// sürükleme sürerken pencereyi sabitliyoruz.
+        /// Pencereyi sabit tutan sekme alanları ve pencereleri.
+        private static var holders: [ObjectIdentifier: ObjectIdentifier] = [:]
+
+        private func updateMovability(in old: NSWindow? = nil) {
+            guard let window = old ?? window else { return }
+            if old == nil, isHovered || startX != nil {
+                Self.holders[ObjectIdentifier(self)] = ObjectIdentifier(window)
+                window.isMovable = false
+            } else if Self.holders.removeValue(forKey: ObjectIdentifier(self)) != nil,
+                      !Self.holders.values.contains(ObjectIdentifier(window)) {
+                window.isMovable = true
+            }
+        }
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        }
+
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func mouseEntered(with event: NSEvent) { isHovered = true }
+        override func mouseExited(with event: NSEvent) { isHovered = false }
+
+        override func viewWillMove(toWindow new: NSWindow?) {
+            // Sekme kapandı ya da gizlendi: pencere sabit kalmasın.
+            if let window, new !== window { updateMovability(in: window) }
+            super.viewWillMove(toWindow: new)
+        }
 
         override var mouseDownCanMoveWindow: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

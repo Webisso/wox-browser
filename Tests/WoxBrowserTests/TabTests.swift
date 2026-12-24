@@ -116,6 +116,25 @@ import Testing
         try await eventually("sekmeler gizlendi") { areas(w).count == 2 }
     }
 
+    /// Fare sekmenin üstündeyken ve sürükleme sürerken macOS pencereyi taşıyamamalı; sonra yine taşınabilmeli.
+    @Test func windowStaysPutWhileDraggingTabs() async throws {
+        let b = Browser(); b.newTab(); let last = b.newTab()
+        let w = host(b); defer { w.close() }
+        try await eventually("yerleşti") { areas(w).count == 3 && areas(w)[0].frame.width > 100 }
+        let a = areas(w), p = a[0].convert(NSPoint(x: 40, y: 10), to: nil), e = mouse(.mouseMoved, p, w)
+        #expect(w.isMovable && a.allSatisfy { v in v.trackingAreas.contains { $0.owner === v } })
+        a[0].mouseEntered(with: e); #expect(!w.isMovable)
+        a[1].mouseEntered(with: e); a[0].mouseExited(with: e); #expect(!w.isMovable)   // yandaki sekmeye geçiş
+        a[1].mouseExited(with: e); #expect(w.isMovable)
+        a[0].mouseDown(with: mouse(.leftMouseDown, p, w))
+        a[0].mouseEntered(with: e); a[0].mouseExited(with: e)                          // sekme kayarken fare dışarı taşabilir
+        a[0].mouseDragged(with: mouse(.leftMouseDragged, NSPoint(x: p.x + 200, y: p.y), w))
+        #expect(!w.isMovable)
+        a[0].mouseUp(with: mouse(.leftMouseUp, p, w)); #expect(w.isMovable)
+        a[2].mouseEntered(with: e); b.close(last)                                      // üstündeyken kapanan sekme
+        try await eventually("serbest kaldı") { w.isMovable }
+    }
+
     private func areas(_ w: NSWindow) -> [TabMouseArea.Area] {
         func all(_ v: NSView) -> [TabMouseArea.Area] { ((v as? TabMouseArea.Area).map { [$0] } ?? []) + v.subviews.flatMap(all) }
         return all(w.contentView!).sorted { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }
