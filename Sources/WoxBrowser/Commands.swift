@@ -24,6 +24,10 @@ struct BrowserCommands: Commands {
         CommandMenu("Yer İşaretleri") {
             Button("Sayfayı Çubuğa Ekle") { browser?.bookmarkActivePage() }
                 .keyboardShortcut("d").disabled(tab?.url == nil || browser?.isTemporary == true)
+            Button("Sayfayı Adını Seçerek Ekle…") { if let browser { BookmarkEditor.addPage(of: browser) } }
+                .disabled(tab?.url == nil || browser?.isTemporary == true)
+            Button("Yeni Klasör…") { if let browser { BookmarkEditor.newFolder(in: browser.bookmarks) } }
+                .disabled(browser == nil || browser?.isTemporary == true)
             Divider()
             Toggle("Yer İşareti Çubuğunu Göster", isOn: Bindable(manager.settings).values.showsBookmarkBar)
                 .keyboardShortcut("b", modifiers: [.command, .shift])

@@ -11,6 +11,11 @@ struct Bookmark: Codable, Identifiable, Equatable {
     var color: FolderColor?
 
     var isFolder: Bool { children != nil }
+    /// Adsız yer işaretlerinin menü ve listelerde görünen adı.
+    var displayName: String {
+        if !title.isEmpty { return title }
+        return isFolder ? "Adsız klasör" : url?.host(percentEncoded: false) ?? url?.absoluteString ?? "Adsız"
+    }
     /// Klasörün içindeki (alt klasörler dahil) adres sayısı.
     var linkCount: Int { children?.reduce(0) { $0 + $1.linkCount } ?? 1 }
 
@@ -40,7 +45,7 @@ final class BookmarkStore {
         func walk(_ list: [Bookmark], _ prefix: String) -> [FolderChoice] {
             list.flatMap { b -> [FolderChoice] in
                 guard let children = b.children else { return [] }
-                return [FolderChoice(id: b.id, path: prefix + b.title)] + walk(children, prefix + b.title + " / ")
+                return [FolderChoice(id: b.id, path: prefix + b.displayName)] + walk(children, prefix + b.displayName + " / ")
             }
         }
         return walk(items, "")
@@ -61,6 +66,8 @@ final class BookmarkStore {
     }
 
     func rename(_ id: Bookmark.ID, to title: String) { edit(id) { $0.title = title } }
+
+    func setURL(_ id: Bookmark.ID, _ url: URL) { edit(id) { $0.url = url } }
 
     func setColor(_ id: Bookmark.ID, _ color: FolderColor?) { edit(id) { $0.color = color } }
 

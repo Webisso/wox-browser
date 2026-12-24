@@ -219,9 +219,9 @@ enum PaletteItems {
     private static func bookmarks(_ b: Browser) -> [PaletteItem] {
         func walk(_ list: [Bookmark], _ path: String) -> [PaletteItem] {
             list.flatMap { mark -> [PaletteItem] in
-                if let children = mark.children { return walk(children, path + mark.title + " / ") }
+                if let children = mark.children { return walk(children, path + mark.displayName + " / ") }
                 guard let url = mark.url else { return [] }
-                return [PaletteItem(id: "yer-\(mark.id)", title: mark.title,
+                return [PaletteItem(id: "yer-\(mark.id)", title: mark.displayName,
                                     subtitle: path + (url.host(percentEncoded: false) ?? ""), icon: .site(url)) { b.newTab(url: url) }]
             }
         }

@@ -4,11 +4,7 @@ import SwiftUI
 /// Chrome tarzı yer işareti çubuğu: klasörler açılır menüdür, sığmayanlar » menüsüne gider.
 struct BookmarkBar: View {
     @Environment(Browser.self) private var browser
-    @State private var prompt: Prompt?
-    @State private var promptText = ""
     @State private var deleting: Bookmark?
-
-    private enum Prompt { case rename(Bookmark), newFolder }
 
     var body: some View {
         let items = browser.bookmarks.items
@@ -36,20 +32,15 @@ struct BookmarkBar: View {
             .frame(width: g.size.width, height: g.size.height)
             .contentShape(.rect)
             .contextMenu {
-                Button("Yeni Klasör…") { ask(.newFolder, "") }
+                Button("Yeni Klasör…") { BookmarkEditor.newFolder(in: browser.bookmarks) }
                 Divider()
                 BarStylePicker(settings: browser.settings)
                 Button("Çubuğu Gizle") { browser.settings.values.showsBookmarkBar = false }
             }
         }
         .frame(height: 30)
-        .alert(promptTitle, isPresented: Binding(get: { prompt != nil }, set: { if !$0 { prompt = nil } })) {
-            TextField("Ad", text: $promptText)
-            Button("Tamam", action: submitPrompt)
-            Button("Vazgeç", role: .cancel) {}
-        }
         .confirmationDialog(
-            "“\(deleting?.title ?? "")” silinsin mi?",
+            "“\(deleting?.displayName ?? "")” silinsin mi?",
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
             presenting: deleting
         ) { b in
@@ -65,15 +56,15 @@ struct BookmarkBar: View {
             Menu { BookmarkMenu(items: children) } label: { BarLabel(bookmark: b, style: style) }
                 .barMenu()
                 .frame(width: Self.width(of: b, style: style))
-                .help(b.title)
-                .accessibilityLabel(b.title)
+                .help(b.displayName)
+                .accessibilityLabel(b.displayName)
                 .contextMenu { editItems(b) }
         } else if let url = b.url {
             Button { browser.open(bookmark: url) } label: { BarLabel(bookmark: b, style: style) }
                 .buttonStyle(.plain)
                 .frame(width: Self.width(of: b, style: style))
-                .accessibilityLabel(b.title)
-                .help("\(b.title)\n\(url.absoluteString)")
+                .accessibilityLabel(b.displayName)
+                .help("\(b.displayName)\n\(url.absoluteString)")
                 .contextMenu {
                     Button("Yeni Sekmede Aç") { browser.newTab(url: url) }
                     Divider()
@@ -84,33 +75,12 @@ struct BookmarkBar: View {
 
     @ViewBuilder private func editItems(_ b: Bookmark) -> some View {
         if b.isFolder { FolderColorMenu(folder: b, store: browser.bookmarks) }
-        Button("Yeniden Adlandır…") { ask(.rename(b), b.title) }
+        Button(b.isFolder ? "Yeniden Adlandır…" : "Düzenle…") { BookmarkEditor.edit(b, in: browser.bookmarks) }
         Button("Sil") {
             if b.linkCount > 0, b.isFolder { deleting = b } else { browser.bookmarks.remove(b.id) }
         }
         Divider()
-        Button("Yeni Klasör…") { ask(.newFolder, "") }
-    }
-
-    // MARK: Ad sorma
-
-    private var promptTitle: String {
-        if case .rename = prompt { "Yeniden Adlandır" } else { "Yeni Klasör" }
-    }
-
-    private func ask(_ p: Prompt, _ text: String) {
-        promptText = text
-        prompt = p
-    }
-
-    private func submitPrompt() {
-        let text = promptText.trimmingCharacters(in: .whitespaces)
-        guard !text.isEmpty else { return }
-        switch prompt {
-        case .rename(let b): browser.bookmarks.rename(b.id, to: text)
-        case .newFolder: browser.bookmarks.add(.folder(text))
-        case nil: break
-        }
+        Button("Yeni Klasör…") { BookmarkEditor.newFolder(in: browser.bookmarks) }
     }
 
     // MARK: Yerleşim
@@ -120,7 +90,8 @@ struct BookmarkBar: View {
     private static let font = NSFont.systemFont(ofSize: 12)
 
     static func width(of b: Bookmark, style: Preferences.BarStyle = .both) -> CGFloat {
-        if style == .icon { return 30 }
+        // Adsız öğe her görünümde yalnızca simgesiyle durur.
+        if style == .icon || b.title.isEmpty { return 30 }
         let text = (b.title as NSString).size(withAttributes: [.font: font]).width
         // 16 kenar + 2 pay; simge varsa 16 simge + 5 aralık daha
         return min(180, ceil(text) + (style == .text ? 18 : 39))
@@ -144,6 +115,12 @@ struct BookmarkBar: View {
 private struct BarLabel: View {
     let bookmark: Bookmark
     let style: Preferences.BarStyle
+
+    init(bookmark: Bookmark, style: Preferences.BarStyle) {
+        self.bookmark = bookmark
+        self.style = bookmark.title.isEmpty ? .icon : style
+    }
+
     @State private var hovering = false
 
     private var tint: Color? { bookmark.color?.color }
@@ -197,10 +174,10 @@ struct BookmarkMenu: View {
         ForEach(items) { b in
             if let children = b.children {
                 Menu { BookmarkMenu(items: children) } label: {
-                    Label { Text(short(b.title)) } icon: { FolderColor.menuImage(b.color == nil ? "folder" : "folder.fill", b.color) }
+                    Label { Text(short(b.displayName)) } icon: { FolderColor.menuImage(b.color == nil ? "folder" : "folder.fill", b.color) }
                 }
             } else if let url = b.url {
-                Button(short(b.title)) { browser.open(bookmark: url) }
+                Button(short(b.displayName)) { browser.open(bookmark: url) }
             }
         }
     }
@@ -221,6 +198,7 @@ struct StarMenu: View {
                     Button("Yer İşaretini Sil") { browser.bookmarks.remove(url: url) }
                 } else {
                     Button("Çubuğa Ekle") { browser.bookmarkActivePage() }
+                    Button("Adını Seçerek Ekle…") { BookmarkEditor.addPage(of: browser) }
                     let folders = browser.bookmarks.folders
                     if !folders.isEmpty {
                         Menu("Klasöre Ekle") {

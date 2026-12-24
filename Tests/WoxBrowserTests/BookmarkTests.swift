@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 @testable import WoxBrowser
 
@@ -17,6 +17,62 @@ import Testing
         #expect(BookmarkStore(file: file).items == s.items)     // yeniden açınca aynısı
         s.remove(url: u); #expect(!s.contains(u) && s.items.count == 2)
         s.remove(outer.id); #expect(BookmarkStore(file: file).items.map(\.title) == ["B"])
+    }
+
+    /// Adı değiştirme, tamamen silme ve adres düzenleme.
+    @Test func editorSavesNameAndAddress() throws {
+        let s = BookmarkStore(), folder = Bookmark.folder("Eski"), link = Bookmark.link("A", u)
+        s.add(folder); s.add(link)
+        let f = BookmarkEditor(title: "", button: "Kaydet", name: folder.title)
+        #expect(f.name == "Eski" && f.addressField == nil)
+        f.nameField.stringValue = " İş "
+        f.apply(to: folder, in: s)
+        #expect(s.items[0].title == "İş")
+        let l = BookmarkEditor(title: "", button: "Kaydet", name: "A", url: u)
+        l.nameField.stringValue = ""; l.addressField?.stringValue = "example.com/b"
+        l.apply(to: link, in: s)
+        #expect(s.items[1].title.isEmpty && s.items[1].url == v && s.items[1].displayName == "example.com")
+        // Adsız öğe metin görünümünde de simgesiyle yer kaplar
+        #expect(BookmarkBar.width(of: s.items[1], style: .text) == 30)
+        l.addressField?.stringValue = "bu bir adres değil"
+        l.apply(to: link, in: s)
+        #expect(s.items[1].url == v)
+        f.nameField.stringValue = ""
+        f.apply(to: folder, in: s)
+        #expect(s.items[0].title.isEmpty && s.folders[0].path == "Adsız klasör")
+    }
+
+    /// Gerçek pencere: klavyeden yazılır gibi yazılıp düğmeye basılır. Pencere saydamdır, ekranda görünmez.
+    /// Kapanan pencere test programının döngüsünü de durdurduğu için build.sh bunu ayrı süreçte çalıştırır.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["WOX_DIALOG"] != nil)) func editorDialog() {
+        func type(_ text: String, button: Int) -> (BookmarkEditor) -> Void {
+            { e in
+                e.alert.window.alphaValue = 0
+                let timer = Timer(timeInterval: 0.05, repeats: false) { _ in
+                    MainActor.assumeIsolated {
+                        #expect(e.alert.window.firstResponder === e.nameField.currentEditor())
+                        let editor = e.nameField.currentEditor() as? NSTextView
+                        editor?.selectAll(nil)
+                        editor?.insertText(text, replacementRange: editor!.selectedRange())
+                        e.alert.buttons[button].performClick(nil)
+                        // Zamanlayıcıdan basılan düğme pencereyi ancak sonraki olayda kapatır.
+                        NSApp.postEvent(NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
+                                                           windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0)!, atStart: false)
+                    }
+                }
+                RunLoop.main.add(timer, forMode: .modalPanel)
+            }
+        }
+        let s = BookmarkStore()
+        BookmarkEditor.newFolder(in: s, prepare: type("İş Klasörü", button: 0))
+        #expect(s.items.map(\.title) == ["İş Klasörü"])
+        BookmarkEditor.newFolder(in: s, prepare: type("Vazgeçilen", button: 1))
+        #expect(s.items.count == 1)
+        BookmarkEditor.edit(s.items[0], in: s, prepare: type("Ev", button: 0))
+        #expect(s.items[0].title == "Ev")
+        s.add(.link("Uzun ad", u))
+        BookmarkEditor.edit(s.items[1], in: s, prepare: type("", button: 0))
+        #expect(s.items[1].title.isEmpty && s.items[1].url == u)
     }
 
     @Test func overflow() {

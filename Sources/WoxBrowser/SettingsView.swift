@@ -203,9 +203,7 @@ private struct DeveloperSettings: View {
 /// İç içe klasörler dahil bütün yer işaretlerini düzenler.
 private struct BookmarkSettings: View {
     @Environment(ProfileManager.self) private var manager
-    @State private var renaming: Bookmark?
     @State private var deleting: Bookmark?
-    @State private var name = ""
 
     var body: some View {
         if manager.current?.isTemporary == true {
@@ -221,21 +219,13 @@ private struct BookmarkSettings: View {
                 HStack {
                     Text("Profil: \(manager.currentID.flatMap(manager.profile)?.name ?? "")").foregroundStyle(.secondary)
                     Spacer()
-                    Button("Yeni Klasör") { store.add(.folder("Yeni Klasör")) }
+                    Button("Yeni Klasör…") { BookmarkEditor.newFolder(in: store) }
                     Button("İçe Aktar…") { BookmarkImporter.run(into: browser) }
                 }
                 .padding(12)
             }
             .environment(browser)
-            .alert("Yeniden Adlandır", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { b in
-                TextField("Ad", text: $name)
-                Button("Tamam") {
-                    let n = name.trimmingCharacters(in: .whitespaces)
-                    if !n.isEmpty { store.rename(b.id, to: n) }
-                }
-                Button("Vazgeç", role: .cancel) {}
-            }
-            .confirmationDialog("“\(deleting?.title ?? "")” silinsin mi?",
+            .confirmationDialog("“\(deleting?.displayName ?? "")” silinsin mi?",
                                 isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { b in
                 Button("Sil", role: .destructive) { store.remove(b.id) }
                 Button("Vazgeç", role: .cancel) {}
@@ -253,15 +243,15 @@ private struct BookmarkSettings: View {
             } else {
                 SiteIcon(url: b.url, title: b.title)
             }
-            Text(b.title).lineLimit(1)
+            Text(b.displayName).foregroundStyle(b.title.isEmpty ? .secondary : .primary).lineLimit(1)
             Spacer()
             Menu {
                 if b.isFolder { FolderColorMenu(folder: b, store: store) }
-                Button("Yeniden Adlandır…") { name = b.title; renaming = b }
+                Button(b.isFolder ? "Yeniden Adlandır…" : "Düzenle…") { BookmarkEditor.edit(b, in: store) }
                 Button("Sil…", role: .destructive) { deleting = b }
             } label: { Image(systemName: "ellipsis.circle") }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-                .accessibilityLabel("\(b.title) seçenekleri")
+                .accessibilityLabel("\(b.displayName) seçenekleri")
         }
     }
 }

@@ -12,7 +12,11 @@ if [[ -z "${DEVELOPER_DIR:-}" && "$(xcode-select -p)" == *CommandLineTools* ]]; 
 fi
 
 if [[ "${1:-}" == test ]]; then
-  exec swift test --scratch-path .build-test
+  # Yarıda kesilen tur da başarılı çıkış kodu verebiliyor; özet satırını arıyoruz.
+  check() { tee /dev/stderr | grep -q "Test run with .* passed"; }
+  swift test --scratch-path .build-test 2>&1 | check
+  WOX_DIALOG=1 swift test --scratch-path .build-test --skip-build --filter editorDialog 2>&1 | check
+  exit
 fi
 
 swift build -c release
