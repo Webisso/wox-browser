@@ -40,6 +40,7 @@ struct Preferences: Codable, Equatable {
     var barStyle = BarStyle.both
     var sleepEnabled = true
     var sleepMinutes = 15.0
+    var showsLocalServers = true
 
     init() {}
 
@@ -57,6 +58,7 @@ struct Preferences: Codable, Equatable {
         showsBookmarkBar = read(.showsBookmarkBar, showsBookmarkBar)
         barStyle = read(.barStyle, barStyle)
         sleepEnabled = read(.sleepEnabled, sleepEnabled)
+        showsLocalServers = read(.showsLocalServers, showsLocalServers)
         sleepMinutes = max(0.05, read(.sleepMinutes, sleepMinutes))
     }
 

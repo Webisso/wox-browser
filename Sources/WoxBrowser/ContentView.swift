@@ -22,6 +22,7 @@ struct ContentView: View {
             .environment(\.colorScheme, color.map { $0.needsLightText ? .dark : .light } ?? systemScheme)
             page
         }
+        .overlay { if browser.showsPalette { CommandPalette() } }
         .ignoresSafeArea(edges: .top)
         .onChange(of: browser.active.displayTitle, initial: true) { _, title in onTitle(title) }
         .alert(browser.message ?? "", isPresented: Binding(

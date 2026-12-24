@@ -31,6 +31,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     private(set) var currentID: Profile.ID?
     private var browsers: [Profile.ID: Browser] = [:]
     let settings: AppSettings
+    let localServers = LocalServers()
 
     @ObservationIgnored private var openIDs: [Profile.ID] = []
     @ObservationIgnored private(set) var toRemove: [Profile.ID] = []
@@ -96,6 +97,11 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         )
         browsers[id] = b
         return b
+    }
+
+    /// Penceresi açık olan profiller.
+    var openBrowsers: [(profile: Profile, browser: Browser)] {
+        profiles.compactMap { p in browsers[p.id].map { (p, $0) } }
     }
 
     func saveSessions() { browsers.values.forEach { $0.saveSession() } }

@@ -16,6 +16,8 @@ final class Browser {
     let favicons: FaviconStore
     let settings: AppSettings
     @ObservationIgnored let configuration: WKWebViewConfiguration
+    var showsPalette = false
+
     // Sayfada bul
     private(set) var isFinding = false
     private(set) var findFailed = false

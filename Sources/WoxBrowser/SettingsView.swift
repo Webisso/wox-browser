@@ -1,7 +1,8 @@
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general = "Genel", appearance = "Görünüm", tabs = "Sekmeler", bookmarks = "Yer İşaretleri", profiles = "Profiller"
+    case general = "Genel", appearance = "Görünüm", tabs = "Sekmeler", bookmarks = "Yer İşaretleri", profiles = "Profiller",
+         developer = "Geliştirici"
     var id: Self { self }
 
     var symbol: String {
@@ -11,6 +12,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .tabs: "square.on.square"
         case .bookmarks: "star"
         case .profiles: "person.2"
+        case .developer: "hammer"
         }
     }
 }
@@ -34,6 +36,7 @@ struct SettingsView: View {
                 case .tabs: TabSettings(settings: settings)
                 case .bookmarks: BookmarkSettings()
                 case .profiles: ProfileSettings()
+                case .developer: DeveloperSettings(settings: settings)
                 }
             }
             .formStyle(.grouped)
@@ -109,6 +112,18 @@ private struct TabSettings: View {
                 .disabled(!settings.values.sleepEnabled)
             } footer: {
                 Text("Uyuyan sekme bellekten çıkar ve tıklanınca yeniden yüklenir. Ses çalan veya doldurulmuş formu olan sekmeler uyutulmaz.")
+            }
+        }
+    }
+}
+
+private struct DeveloperSettings: View {
+    @Bindable var settings: AppSettings
+
+    var body: some View {
+        Form {
+            Section("Başlangıç sayfası") {
+                Toggle("Çalışan yerel sunucuları göster", isOn: $settings.values.showsLocalServers)
             }
         }
     }

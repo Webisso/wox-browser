@@ -28,6 +28,7 @@ struct BrowserCommands: Commands {
             BarStylePicker(settings: manager.settings)
         }
         CommandMenu("Gezinme") {
+            Button("Komut Paleti…") { browser?.showsPalette.toggle() }.keyboardShortcut("k")
             Button("Adres Çubuğuna Git") { browser?.focusAddress() }.keyboardShortcut("l")
             Divider()
             Button("Geri") { tab?.goBack() }.keyboardShortcut("[").disabled(tab?.canGoBack != true)
