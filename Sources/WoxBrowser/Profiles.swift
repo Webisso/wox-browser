@@ -87,6 +87,18 @@ final class ProfileManager: NSObject, NSWindowDelegate {
 
     var current: Browser? { currentID.flatMap { browsers[$0] } }
 
+    private static func dataStore(_ id: Profile.ID) -> WKWebsiteDataStore {
+        id == Profile.firstID ? .default() : WKWebsiteDataStore(forIdentifier: id)
+    }
+
+    /// Çerez kopyalanabilecek öbür profiller; penceresi kapalı olanlar da dahil.
+    func cookieTargets(excluding browser: Browser) -> [(profile: Profile, store: WKWebsiteDataStore)] {
+        (profiles + temporary).compactMap { p in
+            if let open = browsers[p.id] { return open === browser ? nil : (p, open.configuration.websiteDataStore) }
+            return isTemporary(p.id) ? nil : (p, Self.dataStore(p.id))
+        }
+    }
+
     func browser(for id: Profile.ID) -> Browser {
         if let b = browsers[id] { return b }
         if temporary.contains(where: { $0.id == id }) {
@@ -95,7 +107,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             return b
         }
         let dir = folder(id)
-        let store = id == Profile.firstID ? WKWebsiteDataStore.default() : WKWebsiteDataStore(forIdentifier: id)
+        let store = Self.dataStore(id)
         let b = Browser(
             sessionFile: JSONFile(url: dir.appending(path: "oturum.json")),
             bookmarks: BookmarkStore(file: JSONFile(url: dir.appending(path: "yer-isaretleri.json"))),
@@ -151,7 +163,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         }
 
         // İçerik hemen silinir; bu, depo kullanımdayken de çalışır.
-        let store = id == Profile.firstID ? WKWebsiteDataStore.default() : WKWebsiteDataStore(forIdentifier: id)
+        let store = Self.dataStore(id)
         await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
         if id != Profile.firstID {
             toRemove.append(id)

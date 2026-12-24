@@ -54,6 +54,9 @@ struct BrowserCommands: Commands {
             Button("Geçmişi Göster") { manager.showLibrary(.history) }.keyboardShortcut("y").disabled(browser == nil)
             Button("İndirilenler") { manager.showLibrary(.downloads) }
                 .keyboardShortcut("l", modifiers: [.command, .option]).disabled(browser == nil)
+            Divider()
+            Button("Çerezler") { manager.showLibrary(.cookies) }.disabled(browser == nil)
+            Button("Yerel Depo") { manager.showLibrary(.storage) }.disabled(browser == nil)
         }
         CommandMenu("Geliştirici") {
             DeveloperMenuItems(browser: browser, hasShortcuts: true)

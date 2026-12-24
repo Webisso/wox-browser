@@ -7,6 +7,7 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     /// Ekran boyutu görünümündeki ek sayfa: sekmenin durumunu değiştirmez.
     private let isMirror: Bool
+    private var mainMIMEType: String?
 
     init(tab: Tab, isMirror: Bool = false) {
         self.tab = tab
@@ -24,6 +25,9 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if JSONViewer.isJSON(mainMIMEType), tab?.browser?.settings.values.formatsJSON == true {
+            Task { await JSONViewer.show(in: webView) }
+        }
         if !isMirror { tab?.pageFinished() }
     }
 
@@ -67,7 +71,10 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
         // Sunucu "bunu indir" diyorsa, gösterilebilecek bir tür olsa da indir.
         let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         let isAttachment = disposition.lowercased().trimmingCharacters(in: .whitespaces).hasPrefix("attachment")
-        if response.canShowMIMEType, !isAttachment { return .allow }
+        if response.canShowMIMEType, !isAttachment {
+            if response.isForMainFrame { mainMIMEType = response.response.mimeType }
+            return .allow
+        }
         // Aynalar aynı dosyayı ikinci kez indirmesin.
         return isMirror ? .cancel : .download
     }

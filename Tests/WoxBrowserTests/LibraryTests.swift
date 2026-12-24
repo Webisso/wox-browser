@@ -108,6 +108,68 @@ final class Server {
         #expect(try FileManager.default.contentsOfDirectory(atPath: target.root.path).allSatisfy { !$0.hasSuffix("indiriliyor") })
     }
 
+    @Test func cookieEditingAndCopy() async throws {
+        let a = WKWebsiteDataStore.nonPersistent(), b = WKWebsiteDataStore.nonPersistent()
+        var d = CookieDraft(domain: ".ornek.com")
+        #expect(d.cookie == nil)
+        d.name = "oturum"; d.value = "ç=1;x"; d.isSecure = true; d.isHTTPOnly = true; d.expires = .now + 5000
+        d.value = "abc=="; d.sameSite = HTTPCookieStringPolicy.sameSiteLax.rawValue
+        let first = try #require(d.cookie)
+        #expect(CookieTools.applies(first, to: "app.ornek.com") && CookieTools.applies(first, to: "ornek.com"))
+        #expect(!CookieTools.applies(first, to: "xornek.com"))
+        await a.httpCookieStore.setCookie(first)
+        let stored = try #require(await a.httpCookieStore.allCookies().first)
+        #expect(stored.isSecure && stored.isHTTPOnly && stored.sameSitePolicy == .sameSiteLax && stored.value == "abc==")
+        // Adı değişince eskisi kalmamalı
+        var e = CookieDraft(stored); e.name = "yeni"
+        await CookieTools.replace(stored, with: e.cookie!, in: a.httpCookieStore)
+        #expect(await a.httpCookieStore.allCookies().map(\.name) == ["yeni"])
+        await CookieTools.copy(a.httpCookieStore.allCookies(), to: b.httpCookieStore)
+        let copy = try #require(await b.httpCookieStore.allCookies().first)
+        #expect(copy.name == "yeni" && copy.isHTTPOnly && copy.expiresDate != nil)
+        #expect(CookieTools.json([copy]).contains("\"httpOnly\" : true"))
+    }
+
+    @Test func webStorage() async throws {
+        let w = WebEngine.makeWebView(configuration: WebEngine.makeConfiguration(store: .nonPersistent()))
+        w.loadHTMLString("<title>x</title>", baseURL: URL(string: "https://ornek.com/")!)
+        try await eventually("sayfa") { w.title == "x" && !w.isLoading }
+        await WebStorage.local.set("a'b", "{\"x\":1}", in: w)
+        #expect(await WebStorage.local.entries(in: w) == ["a'b": "{\"x\":1}"])
+        #expect(try await w.evaluateJavaScript("localStorage.getItem(\"a'b\")") as? String == "{\"x\":1}")
+        await WebStorage.local.set("a'b", nil, in: w)
+        #expect(await WebStorage.local.entries(in: w).isEmpty)
+        #expect(await WebStorage.session.entries(in: w).isEmpty)
+        #expect(StoragePage.pretty("{\"x\":1}") != nil && StoragePage.pretty("{x") == nil)
+    }
+
+    @Test func jsonViewer() async throws {
+        let many = (0..<450).map { "{\"no\":\($0)}" }.joined(separator: ",")
+        let site = try Site([:])
+        try Data("{\"id\":12345678901234567890,\"ad\":\"<b>Işık</b>\",\"liste\":[\(many)],\"bos\":null}".utf8).write(to: site["v.json"])
+        try Data("{bozuk".utf8).write(to: site["k.json"])
+        let s = try await Server(18753, site)
+        let b = Browser(); let w = host(b); defer { w.close() }
+        let t = b.active; t.load(s["/v.json"])
+        let js = { (code: String) in try await t.webView!.evaluateJavaScript(code) }
+        try await eventually("ağaç") { try await js("!!document.getElementById('wox-json')") as? Bool == true }
+        let text = try await js("document.getElementById('tree').innerText") as? String ?? ""
+        #expect(text.contains("12345678901234567890"), "\(text.prefix(300))")
+        #expect(text.contains("<b>Işık</b>"), "\(text.prefix(300))")
+        #expect(text.contains("[450]"))
+        #expect(try await js("document.querySelectorAll('b').length") as? Int == 0)
+        // Arama 200'lük ilk parçanın dışındaki öğeyi bulup ağaçta açmalı
+        _ = try await js("(()=>{const i=document.getElementById('wox-json');i.value='431';i.dispatchEvent(new Event('input'))})()")
+        try await eventually("sonuç") { try await js("document.querySelectorAll('.hit').length") as? Int == 1 }
+        #expect(try await js("document.querySelector('.hit').innerText") as? String == "liste[431].no: 431")
+        _ = try await js("document.querySelector('.hit').click()")
+        #expect(try await js("document.querySelector('.on').innerText") as? String == "\"no\": 431")
+        t.load(s["/k.json"])
+        try await eventually("bozuk") { t.url?.path == "/k.json" && !t.isLoading }
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(try await js("document.body.innerText") as? String == "{bozuk")
+    }
+
     @Test func interruptedDownloadIsMarked() throws {
         let file = JSONFile<[DownloadItem.Record]>(url: try Site([:])["l.json"])
         try file.save([.init(name: "x.zip")])

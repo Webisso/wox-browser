@@ -162,6 +162,9 @@ private struct DeveloperSettings: View {
             Section("Başlangıç sayfası") {
                 Toggle("Çalışan yerel sunucuları göster", isOn: $settings.values.showsLocalServers)
             }
+            Section("Sayfalar") {
+                Toggle("JSON sayfalarını düzenli göster", isOn: $settings.values.formatsJSON)
+            }
             Section {
                 Toggle("Ortam şeridini göster", isOn: $settings.values.showsEnvironment)
                 ForEach(settings.values.environments.keys.sorted(), id: \.self) { key in

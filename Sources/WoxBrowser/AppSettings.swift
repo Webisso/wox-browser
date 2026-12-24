@@ -41,6 +41,7 @@ struct Preferences: Codable, Equatable {
     var sleepEnabled = true
     var sleepMinutes = 15.0
     var showsLocalServers = true
+    var formatsJSON = true
     /// Boşsa İndirilenler klasörü.
     var downloadFolder = ""
     var asksDownloadLocation = false
@@ -68,6 +69,7 @@ struct Preferences: Codable, Equatable {
         barStyle = read(.barStyle, barStyle)
         sleepEnabled = read(.sleepEnabled, sleepEnabled)
         showsLocalServers = read(.showsLocalServers, showsLocalServers)
+        formatsJSON = read(.formatsJSON, formatsJSON)
         downloadFolder = read(.downloadFolder, downloadFolder)
         asksDownloadLocation = read(.asksDownloadLocation, asksDownloadLocation)
         savesHistory = read(.savesHistory, savesHistory)

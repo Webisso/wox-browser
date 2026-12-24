@@ -1,13 +1,15 @@
 import SwiftUI
 
 enum LibraryPage: String, CaseIterable, Identifiable {
-    case history = "Geçmiş", downloads = "İndirilenler"
+    case history = "Geçmiş", downloads = "İndirilenler", cookies = "Çerezler", storage = "Yerel Depo"
     var id: Self { self }
 
     var symbol: String {
         switch self {
         case .history: "clock"
         case .downloads: "arrow.down.circle"
+        case .cookies: "circle.grid.2x2"
+        case .storage: "externaldrive"
         }
     }
 }
@@ -33,6 +35,8 @@ struct LibraryView: View {
             switch page {
             case .history: HistoryPage()
             case .downloads: DownloadsPage()
+            case .cookies: CookiesPage()
+            case .storage: StoragePage()
             }
         }
     }

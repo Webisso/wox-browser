@@ -193,6 +193,8 @@ enum PaletteItems {
             command("Yer İşareti Çubuğunu Göster/Gizle", "menubar.rectangle", "⇧⌘B") { b.settings.values.showsBookmarkBar.toggle() },
             command("Geçmişi Göster", "clock", "⌘Y") { m.showLibrary(.history) },
             command("İndirilenler", "arrow.down.circle", "⌥⌘L") { m.showLibrary(.downloads) },
+            command("Çerez Yöneticisi", "circle.grid.2x2") { m.showLibrary(.cookies) },
+            command("Yerel Depo (localStorage)", "externaldrive") { m.showLibrary(.storage) },
             command("Ayarlar", "gearshape", "⌘,") { m.showSettings() },
             command("Yeni Profil", "person.badge.plus") { m.askForNewProfile() },
         ]
