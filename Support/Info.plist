@@ -5,6 +5,8 @@
 	<key>CFBundleDevelopmentRegion</key><string>tr</string>
 	<key>CFBundleLocalizations</key><array><string>tr</string></array>
 	<key>CFBundleExecutable</key><string>WoxBrowser</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleIconName</key><string>AppIcon</string>
 	<key>CFBundleIdentifier</key><string>local.woxbrowser</string>
 	<key>CFBundleName</key><string>WoxBrowser</string>
 	<key>CFBundlePackageType</key><string>APPL</string>

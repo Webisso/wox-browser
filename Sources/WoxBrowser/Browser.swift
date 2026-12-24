@@ -108,6 +108,16 @@ final class Browser {
         return tab
     }
 
+    /// Geçmiş, indirilenler gibi sayfalar: açıksa o sekmeye geçer, boş sekmedeyse onu kullanır.
+    func show(_ page: InternalPage) {
+        if let open = tabs.first(where: { $0.internalPage == page }) { return select(open) }
+        if active.url == nil, active.webView == nil { return active.load(page.url) }
+        let tab = Tab()
+        insert(tab, select: false)
+        tab.load(page.url)
+        select(tab)
+    }
+
     /// Bir sayfanın açtığı yeni pencereyi sekme olarak alır.
     func adopt(_ webView: WKWebView, url: URL?) {
         let tab = Tab(url: url)

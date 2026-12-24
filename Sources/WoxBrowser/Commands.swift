@@ -25,7 +25,7 @@ struct BrowserCommands: Commands {
             Button("Sayfayı Çubuğa Ekle") { browser?.bookmarkActivePage() }
                 .keyboardShortcut("d").disabled(tab?.url == nil || browser?.isTemporary == true)
             Button("Sayfayı Adını Seçerek Ekle…") { if let browser { BookmarkEditor.addPage(of: browser) } }
-                .disabled(tab?.url == nil || browser?.isTemporary == true)
+                .disabled(tab?.url == nil || tab?.internalPage != nil || browser?.isTemporary == true)
             Button("Yeni Klasör…") { if let browser { BookmarkEditor.newFolder(in: browser.bookmarks) } }
                 .disabled(browser == nil || browser?.isTemporary == true)
             Divider()
@@ -55,8 +55,8 @@ struct BrowserCommands: Commands {
             Button("Önceki Sekme") { browser?.selectNeighbor(-1) }.keyboardShortcut(.tab, modifiers: [.control, .shift])
         }
         CommandMenu("Geçmiş") {
-            Button("Geçmişi Göster") { manager.showLibrary(.history) }.keyboardShortcut("y").disabled(browser == nil)
-            Button("İndirilenler") { manager.showLibrary(.downloads) }
+            Button("Geçmişi Göster") { browser?.show(.history) }.keyboardShortcut("y").disabled(browser == nil)
+            Button("İndirilenler") { browser?.show(.downloads) }
                 .keyboardShortcut("l", modifiers: [.command, .option]).disabled(browser == nil)
             Divider()
             Button("Çerezler") { manager.showLibrary(.cookies) }.disabled(browser == nil)

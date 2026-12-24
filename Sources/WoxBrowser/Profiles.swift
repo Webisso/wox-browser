@@ -303,10 +303,10 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
-    /// Öndeki profilin geçmişi ve verileri.
+    /// Öndeki profilin çerezleri ve site verileri.
     func showLibrary(_ page: LibraryPage) {
         guard let id = currentID, let browser = browsers[id] else { return }
-        let w = libraryWindow ?? Self.panelWindow("Geçmiş ve Veriler", width: 900, height: 600)
+        let w = libraryWindow ?? Self.panelWindow("Site Verisi", width: 900, height: 600)
         libraryWindow = w
         libraryID = id
         w.contentView = NSHostingView(rootView: LibraryView(page: page, profileName: profile(id)?.name ?? "")

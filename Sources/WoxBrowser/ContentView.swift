@@ -48,6 +48,8 @@ struct ContentView: View {
                     Button("Yeniden Dene") { tab.reload() }
                 }
                 .background(Color(nsColor: .windowBackgroundColor))
+            } else if let page = tab.internalPage {
+                InternalPageView(page: page)
             } else if tab.url == nil, tab.webView == nil {
                 if browser.settings.values.newTab == .blank {
                     Color(nsColor: .windowBackgroundColor)

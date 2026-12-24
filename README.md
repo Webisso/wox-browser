@@ -32,8 +32,8 @@ Xcode'da açmak için `Package.swift` dosyasını aç.
 |---|---|
 | ⇧⌘S, ⌥⌘S | Ekran görüntüsü: tam sayfa, seçilen öğe |
 | ⇧⌘D | Sayfaları karart |
-| ⌘Y | Geçmiş (aynı pencerede indirilenler, çerezler, yerel depo) |
-| ⌥⌘L | İndirilenler |
+| ⌘Y | Geçmiş (`wox://gecmis`) |
+| ⌥⌘L | İndirilenler (`wox://indirilenler`) |
 
 Renk seçici, yazı tipi bilgisi, cetvel, form doldurma ve reklam engelleme Araçlar menüsündedir.
 
@@ -59,3 +59,5 @@ Renk seçici, yazı tipi bilgisi, cetvel, form doldurma ve reklam engelleme Ara�
 | `ContentBlocker.swift` | Reklam ve izleyici engelleme kuralları |
 | `DarkPages.swift` | Sayfa karartma |
 | `PageTools.swift`, `PageOverlay.swift`, `Screenshot.swift`, `FormFiller.swift` | Araçlar menüsü |
+| `InternalPage.swift` | Sekmede açılan kendi sayfalarımız ve ayarlar menüsü |
+| `Support/ikon/` | Logonun çizimi; değişince `olustur.sh` çalıştırılır |

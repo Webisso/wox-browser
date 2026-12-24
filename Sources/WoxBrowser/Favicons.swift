@@ -65,7 +65,9 @@ struct SiteIcon: View {
     @Environment(Browser.self) private var browser
 
     var body: some View {
-        if let image = browser.favicons.image(for: url) {
+        if let page = InternalPage(url) {
+            Image(systemName: page.symbol).font(.system(size: size * 0.85)).foregroundStyle(.tint).frame(width: size, height: size)
+        } else if let image = browser.favicons.image(for: url) {
             Image(nsImage: image).resizable().interpolation(.high)
                 .frame(width: size, height: size).clipShape(.rect(cornerRadius: size * 0.2))
         } else {

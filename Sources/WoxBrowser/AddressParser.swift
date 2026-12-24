@@ -7,6 +7,7 @@ enum AddressParser {
         guard !text.isEmpty else { return nil }
 
         let lower = text.lowercased()
+        if let page = InternalPage(URL(string: lower)) { return page.url }
         if ["http://", "https://", "file://", "about:"].contains(where: lower.hasPrefix) {
             return URL(string: text) ?? searchURL(for: text, engine: engine)
         }

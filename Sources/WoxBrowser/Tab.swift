@@ -41,7 +41,8 @@ final class Tab: Identifiable {
         self.title = title
     }
 
-    var isSleeping: Bool { webView == nil && url != nil }
+    var isSleeping: Bool { webView == nil && url != nil && internalPage == nil }
+    var internalPage: InternalPage? { InternalPage(url) }
 
     var displayTitle: String {
         if !title.isEmpty { return title }
@@ -51,6 +52,15 @@ final class Tab: Identifiable {
     // MARK: Gezinme
 
     func load(_ url: URL) {
+        if let page = InternalPage(url) {
+            discardWebView()
+            devices = []
+            failure = nil
+            self.url = page.url
+            title = page.title
+            return
+        }
+        if internalPage != nil { title = "" }
         self.url = url
         failure = nil
         if webView == nil {
@@ -68,7 +78,7 @@ final class Tab: Identifiable {
     /// Uykudaki sekmeyi adresinden yeniden yükler.
     func wake() {
         if webView == nil, let url {
-            skipsNextVisit = true      // uyanma yeni bir ziyaret değildir
+            skipsNextVisit = internalPage == nil      // uyanma yeni bir ziyaret değildir
             load(url)
         }
     }

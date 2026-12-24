@@ -1,20 +1,18 @@
 import SwiftUI
 
 enum LibraryPage: String, CaseIterable, Identifiable {
-    case history = "Geçmiş", downloads = "İndirilenler", cookies = "Çerezler", storage = "Yerel Depo"
+    case cookies = "Çerezler", storage = "Yerel Depo"
     var id: Self { self }
 
     var symbol: String {
         switch self {
-        case .history: "clock"
-        case .downloads: "arrow.down.circle"
         case .cookies: "circle.grid.2x2"
         case .storage: "externaldrive"
         }
     }
 }
 
-/// Bir profilin geçmişi ve verileri; ayrı pencerede açılır.
+/// Açık sitenin çerez ve depo düzenleyicisi. Hangi site öndeyse onu gösterdiği için ayrı pencerededir.
 struct LibraryView: View {
     @State var page: LibraryPage
     let profileName: String
@@ -33,8 +31,6 @@ struct LibraryView: View {
             }
         } detail: {
             switch page {
-            case .history: HistoryPage()
-            case .downloads: DownloadsPage()
             case .cookies: CookiesPage()
             case .storage: StoragePage()
             }
@@ -42,7 +38,7 @@ struct LibraryView: View {
     }
 }
 
-private struct HistoryPage: View {
+struct HistoryPage: View {
     @Environment(Browser.self) private var browser
     @State private var query = ""
     @State private var limit = 300
@@ -68,6 +64,7 @@ private struct HistoryPage: View {
                 }
                 if visits.count == limit { Button("Daha eskileri göster") { limit += 500 } }
             }
+            .scrollContentBackground(.hidden)
             .onDeleteCommand { browser.history.delete(selection); selection = [] }
             .overlay {
                 if visits.isEmpty {
@@ -87,10 +84,11 @@ private struct HistoryPage: View {
 
     private func row(_ v: HistoryStore.Visit) -> some View {
         HStack(spacing: 10) {
-            Text(v.date, format: .dateTime.hour().minute()).font(.system(size: 11)).monospacedDigit()
+            Text(v.date, format: Self.clock).font(.system(size: 11)).monospacedDigit()
                 .foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
             SiteIcon(url: v.url, title: v.title)
-            Text(v.title.isEmpty ? v.url.absoluteString : v.title).lineLimit(1).layoutPriority(1)
+            Button(v.title.isEmpty ? v.url.absoluteString : v.title) { open(v.url) }
+                .buttonStyle(.link).foregroundStyle(.primary).lineLimit(1).layoutPriority(1)
             Text(v.url.host(percentEncoded: false) ?? "").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             Spacer()
         }
@@ -100,8 +98,15 @@ private struct HistoryPage: View {
             Button("Yeni Sekmede Aç") { browser.newTab(url: v.url) }
             Button("Sil") { browser.history.delete([v.id]) }
         }
-        .simultaneousGesture(TapGesture(count: 2).onEnded { browser.newTab(url: v.url) })
     }
+
+    /// Başlığa tıklayınca bu sekmede, ⌘ ile yeni sekmede açar.
+    private func open(_ url: URL) {
+        if NSEvent.modifierFlags.contains(.command) { browser.newTab(url: url, select: false) } else { browser.active.load(url) }
+    }
+
+    static let clock = Date.VerbatimFormatStyle(format: "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+                                                timeZone: .autoupdatingCurrent, calendar: .autoupdatingCurrent)
 
     private static func name(of day: Date) -> String {
         if Calendar.current.isDateInToday(day) { return "Bugün" }
@@ -110,7 +115,7 @@ private struct HistoryPage: View {
     }
 }
 
-private struct DownloadsPage: View {
+struct DownloadsPage: View {
     @Environment(Browser.self) private var browser
     @State private var query = ""
 
@@ -130,10 +135,11 @@ private struct DownloadsPage: View {
             List(items) { item in
                 HStack {
                     DownloadRow(item: item, browser: browser)
-                    Text(item.record.date, format: .dateTime.day().month().hour().minute().locale(Locale(identifier: "tr")))
+                    Text(item.record.date.formatted(.dateTime.day().month().locale(Locale(identifier: "tr"))) + " " + item.record.date.formatted(HistoryPage.clock))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
             }
+            .scrollContentBackground(.hidden)
             .overlay { if items.isEmpty { ContentUnavailableView("İndirme yok", systemImage: "arrow.down.circle") } }
         }
     }

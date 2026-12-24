@@ -4,7 +4,6 @@ import SwiftUI
 /// Araç çubuğundaki indirme düğmesi; sürerken ilerleme halkası gösterir.
 struct DownloadsButton: View {
     @Environment(Browser.self) private var browser
-    @Environment(ProfileManager.self) private var manager
     @State private var isOpen = false
 
     var body: some View {
@@ -31,7 +30,7 @@ struct DownloadsButton: View {
                         }
                         .frame(height: min(340, CGFloat(min(store.items.count, 8)) * 48 + 12))
                         Divider()
-                        Button("Tümünü Göster") { isOpen = false; manager.showLibrary(.downloads) }
+                        Button("Tümünü Göster") { isOpen = false; browser.show(.downloads) }
                             .buttonStyle(.plain).foregroundStyle(.tint).padding(10)
                     }
                     .frame(width: 360)

@@ -39,7 +39,7 @@ struct Toolbar: View {
                         .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(.secondary)
                         .help("Gerçek boyuta dön")
                 }
-                if !browser.isTemporary { StarMenu() }
+                if !browser.isTemporary, tab.internalPage == nil { StarMenu() }
             }
             .padding(.leading, environment.color == nil ? 12 : 6)
             .padding(.trailing, 4)
@@ -66,6 +66,14 @@ struct Toolbar: View {
             .accessibilityLabel("Geliştirici")
 
             ProfileMenu(profileID: profileID)
+
+            Menu { MainMenuItems(browser: browser, manager: manager) } label: {
+                Image(systemName: "gearshape").font(.system(size: 14, weight: .medium))
+                    .frame(width: 28, height: 28).contentShape(.circle)
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+            .help("Ayarlar ve diğer seçenekler")
+            .accessibilityLabel("Ayarlar ve diğer seçenekler")
         }
         .padding(.horizontal, 8)
         .frame(height: 40)

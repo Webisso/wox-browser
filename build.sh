@@ -22,9 +22,10 @@ fi
 swift build -c release
 app=dist/WoxBrowser.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/WoxBrowser" "$app/Contents/MacOS/"
 cp Support/Info.plist "$app/Contents/"
+cp Support/AppIcon.icns Support/Assets.car "$app/Contents/Resources/"
 codesign --force --sign - "$app"
 echo "Hazır: $app"
 if [[ "${1:-}" == run ]]; then open "$app"; fi

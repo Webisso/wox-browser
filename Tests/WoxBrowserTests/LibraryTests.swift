@@ -170,6 +170,27 @@ final class Server {
         #expect(try await js("document.body.innerText") as? String == "{bozuk")
     }
 
+    /// Geçmiş ve indirilenler sekmede açılır, ikinci kez açılmaz, uyumaz ve oturumda kalır.
+    @Test func internalPagesOpenInTabs() async throws {
+        let site = try Site(["a.html": "<title>A</title>"])
+        let session = JSONFile<Session>(url: site["oturum.json"])
+        let b = Browser(sessionFile: session); let win = host(b); defer { win.close() }
+        b.show(.history)
+        #expect(b.tabs.count == 1 && b.active.internalPage == .history && b.active.displayTitle == "Geçmiş")   // boş sekme kullanılır
+        b.show(.downloads); b.show(.history); b.show(.downloads)
+        #expect(b.tabs.map(\.internalPage) == [.history, .downloads] && b.activeID == b.tabs[1].id)
+        b.sleepIdleTabs(after: 0)
+        #expect(b.tabs.allSatisfy { !$0.isSleeping && $0.webView == nil })
+        b.saveSession()
+        #expect(Browser(sessionFile: session).tabs.map(\.internalPage) == [.history, .downloads])
+        // Aynı sekmede web sayfasına geçilebilir ve adresle geri dönülebilir
+        b.active.load(site["a.html"])
+        try await eventually("sayfa") { b.active.title == "A" && b.active.internalPage == nil && !b.active.isLoading }
+        b.open(address: "wox://gecmis")
+        #expect(b.active.internalPage == .history && b.active.webView == nil && b.history.visits().isEmpty)
+        #expect(AddressParser.url(for: "wox://yok")?.absoluteString.hasPrefix(SearchEngine.google.prefix) == true)
+    }
+
     @Test func interruptedDownloadIsMarked() throws {
         let file = JSONFile<[DownloadItem.Record]>(url: try Site([:])["l.json"])
         try file.save([.init(name: "x.zip")])
