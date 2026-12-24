@@ -1,0 +1,27 @@
+# Değişiklikler
+
+Bu dosyadaki her bölüm, o sürümün GitHub sayfasında ve uygulamadaki güncelleme penceresinde gösterilir.
+
+## 1.0.0
+
+İlk yayın.
+
+### Gezinme
+- Sekmeler, sekme grupları ve oturumu geri getirme
+- Kullanılmayan sekmeleri uyutma
+- Birbirinden ayrı profiller ve geçici pencere
+- Sürükleyerek düzenlenen yer işaretleri, Safari'den içe aktarma
+- Renkleri ve kartları seçilebilen yeni sekme sayfası
+
+### Araçlar
+- Reklam ve izleyici engelleme, sayfa karartma
+- Tam sayfa ekran görüntüsü, renk seçici, cetvel ve QR kod
+- Kopyalamayı engelleyen sitelerde engeli kaldırma
+
+### Geliştiriciler için
+- Yerel sunucular, ekran boyutları ve JSON görünümü
+- Alt alan adı, DNS, yönlendirme ve WHOIS sorgusu
+- Sertifika bilgisi, çerez ve yerel depo yöneticisi
+
+### Güncelleme
+- Yeni sürüm açılışta sorulur ve uygulama içinden kurulur
