@@ -36,7 +36,7 @@ Xcode'da açmak için `Package.swift` dosyasını aç.
 | ⌘Y | Geçmiş (`wox://gecmis`) |
 | ⌥⌘L | İndirilenler (`wox://indirilenler`) |
 
-Renk seçici, yazı tipi bilgisi, cetvel, form doldurma ve reklam engelleme Araçlar menüsündedir.
+Renk seçici, yazı tipi bilgisi, cetvel, QR kod, kopyalama izni, form doldurma ve reklam engelleme Araçlar menüsündedir.
 
 ## Dosyalar
 
@@ -67,3 +67,8 @@ Renk seçici, yazı tipi bilgisi, cetvel, form doldurma ve reklam engelleme Ara�
 | `SiteSecurity.swift` | Kilit, sertifika okuma ve site bilgisi penceresi |
 | `DomainLookup.swift`, `LookupPage.swift` | `wox://sorgu`: alt alan adları, DNS (dig), yönlendirme (curl), WHOIS (whois, olmazsa RDAP) |
 | `Subdomains.swift` | Alt alan adı bulucu ve Cloudflare kontrolü |
+| `CopyUnlock.swift` | Kopyalamayı engelleyen sitelerde engeli kaldırır |
+| `QRCode.swift` | Sayfanın QR kodu (PNG, SVG) |
+| `BookmarkDrag.swift` | Yer işaretlerini sürükleme ve klasör listesi |
+| `StartPage.swift`, `StartDesign.swift` | Yeni sekme sayfası, favori kartları ve tasarım kutusu |
+| `AboutView.swift` | Hakkında penceresi |

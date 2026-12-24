@@ -7,17 +7,17 @@ struct BookmarkEditor {
     let nameField = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
     private(set) var addressField: NSTextField?
 
-    init(title: String, button: String, name: String, url: URL? = nil) {
+    init(title: String, button: String, name: String, url: URL? = nil, asksAddress: Bool = false) {
         alert.messageText = title
         alert.addButton(withTitle: button)
         alert.addButton(withTitle: "Vazgeç")
         nameField.stringValue = name
         nameField.placeholderString = "Ad (boş bırakılabilir)"
         nameField.setAccessibilityLabel("Ad")
-        if let url {
+        if url != nil || asksAddress {
             let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
-            field.stringValue = url.absoluteString
-            field.placeholderString = "Adres"
+            field.stringValue = url?.absoluteString ?? ""
+            field.placeholderString = url == nil ? "Adres (ornek.com)" : "Adres"
             field.setAccessibilityLabel("Adres")
             field.usesSingleLineMode = true
             field.cell?.isScrollable = true
@@ -37,9 +37,11 @@ struct BookmarkEditor {
     var name: String { nameField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// Yazılan geçerli bir adres değilse nil.
-    var url: URL? {
-        guard let text = addressField?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines),
-              let url = AddressParser.url(for: text, engine: .google), !url.absoluteString.hasPrefix(SearchEngine.google.prefix)
+    var url: URL? { addressField.flatMap { Self.address($0.stringValue) } }
+
+    static func address(_ typed: String) -> URL? {
+        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = AddressParser.url(for: text, engine: .google), !url.absoluteString.hasPrefix(SearchEngine.google.prefix)
                 || text.hasPrefix(SearchEngine.google.prefix) else { return nil }
         return url
     }
@@ -65,6 +67,34 @@ struct BookmarkEditor {
         store.rename(b.id, to: name)
         // Geçersiz adres eskisini bozmasın.
         if let url, url != b.url { store.setURL(b.id, url) }
+    }
+
+    /// Dolu klasör silinmeden önce sorar.
+    static func delete(_ b: Bookmark, in store: BookmarkStore) {
+        if b.isFolder, b.linkCount > 0 {
+            let a = NSAlert()
+            a.messageText = "“\(b.displayName)” silinsin mi?"
+            a.informativeText = "İçindeki \(b.linkCount) yer işareti de silinecek."
+            a.addButton(withTitle: "Sil").hasDestructiveAction = true
+            a.addButton(withTitle: "Vazgeç")
+            guard a.runModal() == .alertFirstButtonReturn else { return }
+        }
+        store.remove(b.id)
+    }
+
+    /// Yeni sekmeye favori kartı ekler; adres geçersizse yeniden sorar.
+    static func newFavorite(in browser: Browser) {
+        let e = BookmarkEditor(title: "Favori Ekle", button: "Ekle", name: "", asksAddress: true)
+        e.alert.window.initialFirstResponder = e.addressField
+        while e.ask() {
+            if let url = e.url {
+                browser.start.favorites.add(.link(e.name, url))
+                Task { await browser.favicons.fetch(nil, for: url) }
+                return
+            }
+            NSSound.beep()
+            e.alert.informativeText = "Geçerli bir adres yaz, örneğin ornek.com"
+        }
     }
 
     static func addPage(of browser: Browser) {

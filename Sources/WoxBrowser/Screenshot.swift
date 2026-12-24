@@ -116,5 +116,6 @@ struct Shot: Identifiable {
 enum ToolResult {
     case shots([Shot])
     case color(NSColor)
+    case qr(String)
     case text(title: String, detail: String)
 }

@@ -22,6 +22,8 @@ final class Browser {
     let downloads: DownloadStore
     /// Kapanınca hiçbir şey saklamayan pencere.
     let isTemporary: Bool
+    /// Yeni sekme sayfasının görünümü ve favori kartları.
+    let start: StartStore
     @ObservationIgnored let configuration: WKWebViewConfiguration
     var showsPalette = false
     /// Kilide tıklayınca açılan bağlantı ve sertifika penceresi.
@@ -49,7 +51,7 @@ final class Browser {
     init(sessionFile: JSONFile<Session>? = nil, bookmarks: BookmarkStore = BookmarkStore(),
          favicons: FaviconStore = FaviconStore(), settings: AppSettings = AppSettings(), isTemporary: Bool = false,
          history: HistoryStore = HistoryStore(), downloads: DownloadStore? = nil,
-         zoomFile: JSONFile<[String: Double]>? = nil,
+         zoomFile: JSONFile<[String: Double]>? = nil, start: StartStore = StartStore(),
          configuration: WKWebViewConfiguration = WebEngine.makeConfiguration(store: .nonPersistent())) {
         self.bookmarks = bookmarks
         self.favicons = favicons
@@ -59,6 +61,7 @@ final class Browser {
         self.downloads = downloads ?? DownloadStore(settings: settings)
         self.configuration = configuration
         self.zoomFile = zoomFile
+        self.start = start
         zooms = zoomFile?.load() ?? [:]
         self.sessionFile = sessionFile
         let saved = settings.values.launch == .restore ? sessionFile?.load() : nil
@@ -73,8 +76,9 @@ final class Browser {
             for (tab, s) in zip(tabs, saved.tabs) { tab.groupID = s.group }
             tidyGroups()
         }
-        PageWatch.setScripts(on: configuration.userContentController, extra: DarkPages.userScript(settings.values))
+        installPageScripts()
         bookmarks.onError = { [weak self] in self?.message = $0 }
+        start.favorites.onError = bookmarks.onError
         // Yalnızca seçili sekme yüklenir; diğerleri tıklanana kadar uykuda kalır.
         active.wake()
         if active.url == nil { addressFocusRequest = 1 }
@@ -248,6 +252,14 @@ final class Browser {
         }
     }
 
+    /// Bulunulan yerde çubuk görünüyor mu?
+    var showsBookmarkBar: Bool { !isTemporary && settings.values.barPlaces.contains(settings.values.barPlace(of: active.url)) }
+
+    func toggleBookmarkBar() {
+        let place = settings.values.barPlace(of: active.url)
+        if settings.values.barPlaces.remove(place) == nil { settings.values.barPlaces.insert(place) }
+    }
+
     func bookmarkActivePage(in folder: Bookmark.ID? = nil) {
         guard !isTemporary, let url = active.url, !bookmarks.contains(url) else { return }
         bookmarks.add(.link(active.displayTitle, url), to: folder)
@@ -268,8 +280,19 @@ final class Browser {
 
     /// Karanlık mod ayarı değişti: yeni sayfalar ve açık olanlar güncellenir.
     func darkPagesChanged() {
-        PageWatch.setScripts(on: configuration.userContentController, extra: DarkPages.userScript(settings.values))
+        installPageScripts()
         for tab in tabs { tab.applyDarkPages(live: true) }
+    }
+
+    /// Kopyalama izni değişti.
+    func copyUnlockChanged() {
+        installPageScripts()
+        for tab in tabs { tab.applyCopyUnlock() }
+    }
+
+    private func installPageScripts() {
+        PageWatch.setScripts(on: configuration.userContentController,
+                             extra: [DarkPages.userScript(settings.values), CopyUnlock.userScript(settings.values)].compactMap(\.self))
     }
 
     // MARK: Sayfada bul

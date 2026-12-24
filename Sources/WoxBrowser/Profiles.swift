@@ -34,7 +34,8 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     private var browsers: [Profile.ID: Browser] = [:]
     let settings: AppSettings
     @ObservationIgnored let blocker: ContentBlocker
-    @ObservationIgnored private var lastDark: (Bool, Set<String>)?
+    @ObservationIgnored private var lastLook: PageLook?
+    @ObservationIgnored private var aboutWindow: NSWindow?
     let localServers = LocalServers()
 
     @ObservationIgnored private var openIDs: [Profile.ID] = []
@@ -121,6 +122,8 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             history: HistoryStore(file: dir.appending(path: "gecmis.sqlite")),
             downloads: DownloadStore(file: JSONFile(url: dir.appending(path: "indirmeler.json")), settings: settings),
             zoomFile: JSONFile(url: dir.appending(path: "yakinlastirma.json")),
+            start: StartStore(file: JSONFile(url: dir.appending(path: "yeni-sekme.json")),
+                              favorites: BookmarkStore(file: JSONFile(url: dir.appending(path: "favoriler.json")))),
             configuration: configuration
         )
         if settings.values.historyDays > 0 { b.history.removeOlder(than: .now - Double(settings.values.historyDays) * 86400) }
@@ -133,15 +136,23 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         (profiles + temporary).compactMap { p in browsers[p.id].map { (p, $0) } }
     }
 
-    /// Engelleme ve karartma ayarlarını açık bütün pencerelere uygular; ayar değişince yeniden çalışır.
-    func followPageSettings(last: (Bool, Set<String>)? = nil) {
+    private struct PageLook {
+        let dark: Bool, darkExceptions: Set<String>, copyEverywhere: Bool, copySites: Set<String>
+    }
+
+    /// Engelleme, karartma ve kopyalama ayarlarını açık bütün pencerelere uygular; ayar değişince yeniden çalışır.
+    func followPageSettings() {
         let now = withObservationTracking {
-            (settings.values.darkPages, settings.values.darkExceptions)
+            let v = settings.values
+            return PageLook(dark: v.darkPages, darkExceptions: v.darkExceptions, copyEverywhere: v.unlocksCopyEverywhere, copySites: v.copySites)
         } onChange: { [weak self] in
-            Task { @MainActor in self?.followPageSettings(last: self?.lastDark) }
+            Task { @MainActor in self?.followPageSettings() }
         }
-        lastDark = now
-        if let last, last != now { browsers.values.forEach { $0.darkPagesChanged() } }
+        if let last = lastLook {
+            if last.dark != now.dark || last.darkExceptions != now.darkExceptions { browsers.values.forEach { $0.darkPagesChanged() } }
+            if last.copyEverywhere != now.copyEverywhere || last.copySites != now.copySites { browsers.values.forEach { $0.copyUnlockChanged() } }
+        }
+        lastLook = now
         Task { await blocker.refresh() }
     }
 
@@ -312,6 +323,24 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         w.contentView = NSHostingView(rootView: LibraryView(page: page, profileName: profile(id)?.name ?? "")
             .environment(browser).environment(self))
         w.makeKeyAndOrderFront(nil)
+    }
+
+    func showAbout() {
+        if aboutWindow == nil {
+            let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+            w.title = "WoxBrowser Hakkında"
+            w.titleVisibility = .hidden
+            w.titlebarAppearsTransparent = true
+            w.isMovableByWindowBackground = true
+            w.isReleasedWhenClosed = false
+            w.isRestorable = false
+            let view = NSHostingView(rootView: AboutView().ignoresSafeArea())
+            w.contentView = view
+            w.setContentSize(view.fittingSize)
+            w.center()
+            aboutWindow = w
+        }
+        aboutWindow?.makeKeyAndOrderFront(nil)
     }
 
     private static func panelWindow(_ title: String, width: CGFloat, height: CGFloat) -> NSWindow {

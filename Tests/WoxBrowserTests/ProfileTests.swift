@@ -114,11 +114,14 @@ import Testing
     @Test func persistsAndToleratesUnknown() throws {
         let file = JSONFile<Preferences>(url: try Site([:])["ayarlar.json"])
         let s = AppSettings(file: file)
-        s.values.barStyle = .icon; s.values.showsBookmarkBar = false
+        s.values.barStyle = .icon; s.values.barPlaces = [.sites]
         #expect(AppSettings(file: file).values == s.values)
         try Data(#"{"theme":"mor","barStyle":"text","yeniAlan":1}"#.utf8).write(to: file.url)
         let v = AppSettings(file: file).values
-        #expect(v.theme == .system && v.barStyle == .text && v.sleepMinutes == 15)
+        #expect(v.theme == .system && v.barStyle == .text && v.sleepMinutes == 15 && v.barPlaces.count == 3)
+        // Eski sürümde kapatılan çubuk kapalı kalır.
+        try Data(#"{"showsBookmarkBar":false}"#.utf8).write(to: file.url)
+        #expect(AppSettings(file: file).values.barPlaces.isEmpty)
     }
 
     @Test func searchEngineAndNewTabPage() throws {

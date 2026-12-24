@@ -30,13 +30,25 @@ struct Preferences: Codable, Equatable {
     enum NewTab: String, Codable { case start, blank, custom }
     enum Theme: String, Codable { case system, light, dark }
     enum BarStyle: String, Codable { case both, icon, text }
+    /// Yer işareti çubuğunun görünebildiği yerler.
+    enum BarPlace: String, Codable, CaseIterable, Identifiable {
+        case newTab, search, sites
+        var id: Self { self }
+        var name: String {
+            switch self {
+            case .newTab: "Yeni sekmede"
+            case .search: "Arama sonuçlarında"
+            case .sites: "Sitelerde"
+            }
+        }
+    }
 
     var launch = Launch.restore
     var newTab = NewTab.start
     var customPage = ""
     var searchEngine = SearchEngine.google
     var theme = Theme.system
-    var showsBookmarkBar = true
+    var barPlaces = Set(BarPlace.allCases)
     var barStyle = BarStyle.both
     var sleepEnabled = true
     var sleepMinutes = 15.0
@@ -48,6 +60,9 @@ struct Preferences: Codable, Equatable {
     var darkPages = false
     /// Karartılmayan siteler: "ornek.com" veya "localhost:3000".
     var darkExceptions: Set<String> = []
+    /// Seçme ve kopyalama engelinin kaldırıldığı siteler.
+    var copySites: Set<String> = []
+    var unlocksCopyEverywhere = false
     /// Boşsa İndirilenler klasörü.
     var downloadFolder = ""
     var asksDownloadLocation = false
@@ -71,7 +86,9 @@ struct Preferences: Codable, Equatable {
         customPage = read(.customPage, customPage)
         searchEngine = read(.searchEngine, searchEngine)
         theme = read(.theme, theme)
-        showsBookmarkBar = read(.showsBookmarkBar, showsBookmarkBar)
+        // Önceki sürümlerde tek bir aç/kapa vardı.
+        if let old = try? decoder.container(keyedBy: OldKeys.self).decodeIfPresent(Bool.self, forKey: .showsBookmarkBar), !old { barPlaces = [] }
+        barPlaces = read(.barPlaces, barPlaces)
         barStyle = read(.barStyle, barStyle)
         sleepEnabled = read(.sleepEnabled, sleepEnabled)
         showsLocalServers = read(.showsLocalServers, showsLocalServers)
@@ -79,6 +96,8 @@ struct Preferences: Codable, Equatable {
         adsAllowed = read(.adsAllowed, adsAllowed)
         darkPages = read(.darkPages, darkPages)
         darkExceptions = read(.darkExceptions, darkExceptions)
+        unlocksCopyEverywhere = read(.unlocksCopyEverywhere, unlocksCopyEverywhere)
+        copySites = read(.copySites, copySites)
         formatsJSON = read(.formatsJSON, formatsJSON)
         downloadFolder = read(.downloadFolder, downloadFolder)
         asksDownloadLocation = read(.asksDownloadLocation, asksDownloadLocation)
@@ -87,6 +106,20 @@ struct Preferences: Codable, Equatable {
         showsEnvironment = read(.showsEnvironment, showsEnvironment)
         environments = read(.environments, environments)
         sleepMinutes = max(0.05, read(.sleepMinutes, sleepMinutes))
+    }
+
+    private enum OldKeys: CodingKey { case showsBookmarkBar }
+
+    func barPlace(of url: URL?) -> BarPlace {
+        guard let url, url != newTabURL else { return .newTab }
+        let isSearch = SearchEngine.allCases.contains { e in
+            let page = URL(string: e.prefix)!
+            func bare(_ u: URL) -> String { (u.host()?.lowercased() ?? "").replacing(/^www\./, with: "") }
+            guard bare(page) == bare(url), page.path() == url.path(),
+                  let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return false }
+            return items.contains { ["q", "text"].contains($0.name) && $0.value?.isEmpty == false }
+        }
+        return isSearch ? .search : .sites
     }
 
     /// Yeni sekmede açılacak adres; yoksa yerleşik sayfa gösterilir.

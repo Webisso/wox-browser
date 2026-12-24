@@ -7,6 +7,9 @@ struct BrowserCommands: Commands {
         let browser = manager.current
         let tab = browser?.active
 
+        CommandGroup(replacing: .appInfo) {
+            Button("WoxBrowser Hakkında") { manager.showAbout() }
+        }
         CommandGroup(replacing: .appSettings) {
             Button("Ayarlar…") { manager.showSettings() }.keyboardShortcut(",")
         }
@@ -29,8 +32,9 @@ struct BrowserCommands: Commands {
             Button("Yeni Klasör…") { if let browser { BookmarkEditor.newFolder(in: browser.bookmarks) } }
                 .disabled(browser == nil || browser?.isTemporary == true)
             Divider()
-            Toggle("Yer İşareti Çubuğunu Göster", isOn: Bindable(manager.settings).values.showsBookmarkBar)
-                .keyboardShortcut("b", modifiers: [.command, .shift])
+            Button(browser?.showsBookmarkBar == true ? "Çubuğu Burada Gizle" : "Çubuğu Burada Göster") { browser?.toggleBookmarkBar() }
+                .keyboardShortcut("b", modifiers: [.command, .shift]).disabled(browser == nil || browser?.isTemporary == true)
+            BarPlaceMenu(settings: manager.settings)
             BarStylePicker(settings: manager.settings)
         }
         CommandMenu("Gezinme") {

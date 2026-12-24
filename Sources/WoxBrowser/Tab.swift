@@ -150,6 +150,13 @@ final class Tab: Identifiable {
         }
     }
 
+    /// Açık sayfada kopyalama engelini yenilemeden kaldırır ya da geri getirir.
+    func applyCopyUnlock() {
+        guard let browser else { return }
+        let on = CopyUnlock.applies(to: url, browser.settings.values)
+        for w in [webView].compactMap(\.self) + mirrors.map(\.webView) { CopyUnlock.set(on, in: w) }
+    }
+
     // MARK: Ekran boyutları
 
     func toggle(_ device: Device) {

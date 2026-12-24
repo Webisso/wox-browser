@@ -16,6 +16,12 @@
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSCameraUsageDescription</key><string>Bir site kamerayı kullanmak istediğinde gerekir.</string>
 	<key>NSMicrophoneUsageDescription</key><string>Bir site mikrofonu kullanmak istediğinde gerekir.</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array><dict>
+		<key>UTTypeIdentifier</key><string>local.woxbrowser.bookmark</string>
+		<key>UTTypeDescription</key><string>WoxBrowser yer işareti</string>
+		<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+	</dict></array>
 	<key>NSAppTransportSecurity</key>
 	<dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>
 </dict>

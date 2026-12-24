@@ -14,7 +14,7 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 TabStrip()
                 Toolbar(profileID: profileID)
-                if browser.settings.values.showsBookmarkBar, !browser.isTemporary { BookmarkBar() }
+                if browser.showsBookmarkBar { BookmarkBar() }
                 if let stripe = browser.environment.color { stripe.frame(height: 3) } else { Divider() }
             }
             .background(color ?? Color(nsColor: .windowBackgroundColor))
@@ -47,7 +47,7 @@ struct ContentView: View {
                 if browser.settings.values.newTab == .blank {
                     Color(nsColor: .windowBackgroundColor)
                 } else {
-                    StartPage(profile: manager.profile(profileID))
+                    StartPage(profile: manager.profile(profileID), start: browser.start)
                 }
             }
         }

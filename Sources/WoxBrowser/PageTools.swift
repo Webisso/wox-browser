@@ -25,6 +25,13 @@ struct PageToolsMenuItems: View {
             Button("Formu Örnek Bilgilerle Doldur") { browser?.fillForm() }
         }
         .disabled(browser?.active.webView == nil)
+        Button("Sayfanın QR Kodu…") { browser?.showQR() }.disabled(!["http", "https"].contains(url?.scheme?.lowercased()))
+        Divider()
+        if let site = SiteEnvironment.key(url) {
+            Toggle("Kopyalamaya İzin Ver: \(site)", isOn: Binding { CopyUnlock.applies(to: url, settings.values) } set: { _ in browser?.toggleCopyUnlock() })
+                .disabled(settings.values.unlocksCopyEverywhere)
+        }
+        Toggle("Kopyalamaya Her Sitede İzin Ver", isOn: $settings.values.unlocksCopyEverywhere)
         Divider()
         Toggle("Reklam ve İzleyicileri Engelle", isOn: Binding(
             get: { settings.values.blocksAds },
@@ -110,6 +117,17 @@ extension Browser {
         }
     }
 
+    func showQR() {
+        guard let url = active.url, ["http", "https"].contains(url.scheme?.lowercased()) else { return }
+        toolResult = .qr(url.absoluteString)
+    }
+
+    /// Bu sitede seçme ve kopyalama engelini kaldırır ya da geri bırakır.
+    func toggleCopyUnlock() {
+        guard let site = SiteEnvironment.key(active.url) else { return }
+        if settings.values.copySites.remove(site) == nil { settings.values.copySites.insert(site) }
+    }
+
     func pickColor() {
         toolResult = nil
         run {
@@ -182,6 +200,7 @@ struct ToolResultView: View {
             switch result {
             case .shots(let shots): shotsView(shots)
             case .color(let color): colorView(color)
+            case .qr(let link): QRPanel(browser: browser, link: link).id(link)
             case .text(let title, let detail):
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).fontWeight(.semibold)

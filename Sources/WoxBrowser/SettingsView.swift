@@ -110,6 +110,7 @@ private struct GeneralSettings: View {
 }
 
 private struct AppearanceSettings: View {
+    @Environment(ProfileManager.self) private var manager
     @Bindable var settings: AppSettings
 
     var body: some View {
@@ -128,9 +129,22 @@ private struct AppearanceSettings: View {
             } header: { Text("Web sayfaları") } footer: {
                 Text("Koyu görünümü olan siteler kendi renkleriyle açılır, olmayanların renkleri çevrilir.")
             }
+            Section {
+                Toggle("Her sitede kopyalamaya izin ver", isOn: $settings.values.unlocksCopyEverywhere)
+                SiteExceptions(title: "kopyalama açık", sites: $settings.values.copySites)
+            } header: { Text("Kopyalama") } footer: {
+                Text("Seçmeyi, kopyalamayı ve sağ tıklamayı engelleyen sitelerde engeli kaldırır. Tek bir site için Araçlar menüsünü kullan; bazı çevrimiçi belge düzenleyiciler her sitede açıkken aksayabilir.")
+            }
             Section("Yer işareti çubuğu") {
-                Toggle("Çubuğu göster", isOn: $settings.values.showsBookmarkBar)
-                BarStylePicker(settings: settings).disabled(!settings.values.showsBookmarkBar)
+                BarPlaceToggles(settings: settings)
+                BarStylePicker(settings: settings).disabled(settings.values.barPlaces.isEmpty)
+            }
+            if let browser = manager.current, !browser.isTemporary {
+                Section {
+                    StartToggles(start: browser.start, settings: settings)
+                } header: { Text("Yeni sekme sayfası") } footer: {
+                    Text("Renk ve kart boyutu için yeni sekmenin sağ altındaki tasarım düğmesine bas. Her profilin görünümü ayrıdır.")
+                }
             }
         }
     }
@@ -211,10 +225,7 @@ private struct BookmarkSettings: View {
         } else if let browser = manager.current {
             let store = browser.bookmarks
             VStack(spacing: 0) {
-                List(store.items, children: \.children) { b in row(b, store) }
-                    .overlay {
-                        if store.items.isEmpty { ContentUnavailableView("Yer işareti yok", systemImage: "star") }
-                    }
+                BookmarkList(store: store) { deleting = $0 }
                 Divider()
                 HStack {
                     Text("Profil: \(manager.currentID.flatMap(manager.profile)?.name ?? "")").foregroundStyle(.secondary)
@@ -234,8 +245,20 @@ private struct BookmarkSettings: View {
             }
         }
     }
+}
 
-    private func row(_ b: Bookmark, _ store: BookmarkStore) -> some View {
+struct BookmarkList: View {
+    let store: BookmarkStore
+    let delete: (Bookmark) -> Void
+
+    var body: some View {
+        List(store.items, children: \.children) { row($0) }
+            .overlay {
+                if store.items.isEmpty { ContentUnavailableView("Yer işareti yok", systemImage: "star") }
+            }
+    }
+
+    private func row(_ b: Bookmark) -> some View {
         HStack(spacing: 8) {
             if b.isFolder {
                 Image(systemName: "folder.fill")
@@ -248,11 +271,15 @@ private struct BookmarkSettings: View {
             Menu {
                 if b.isFolder { FolderColorMenu(folder: b, store: store) }
                 Button(b.isFolder ? "Yeniden Adlandır…" : "Düzenle…") { BookmarkEditor.edit(b, in: store) }
-                Button("Sil…", role: .destructive) { deleting = b }
+                BookmarkMoveMenu(item: b, store: store)
+                Button("Sil…", role: .destructive) { delete(b) }
             } label: { Image(systemName: "ellipsis.circle") }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                 .accessibilityLabel("\(b.displayName) seçenekleri")
         }
+        .frame(height: 26)
+        .contentShape(.rect)
+        .bookmarkDrag(b, in: store, length: 26, axis: .vertical)
     }
 }
 

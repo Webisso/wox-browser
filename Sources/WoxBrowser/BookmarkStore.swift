@@ -26,6 +26,8 @@ struct Bookmark: Codable, Identifiable, Equatable {
 @Observable
 final class BookmarkStore {
     private(set) var items: [Bookmark]
+    /// Sürüklenen öğenin bırakılacağı yer; çubuk ve listeler burada çizgi gösterir.
+    var dropTarget: BookmarkTarget?
     @ObservationIgnored private let file: JSONFile<[Bookmark]>?
     /// Diske yazılamazsa çağrılır.
     @ObservationIgnored var onError: ((String) -> Void)?
@@ -49,6 +51,51 @@ final class BookmarkStore {
             }
         }
         return walk(items, "")
+    }
+
+    func item(_ id: Bookmark.ID) -> Bookmark? {
+        func find(_ list: [Bookmark]) -> Bookmark? {
+            for b in list { if b.id == id { return b }; if let f = find(b.children ?? []) { return f } }
+            return nil
+        }
+        return find(items)
+    }
+
+    /// Öğenin klasörü (çubuktaysa nil), sırası ve oradaki öğe sayısı.
+    func location(of id: Bookmark.ID) -> (parent: Bookmark.ID?, index: Int, count: Int)? {
+        func find(_ list: [Bookmark], _ parent: Bookmark.ID?) -> (Bookmark.ID?, Int, Int)? {
+            if let i = list.firstIndex(where: { $0.id == id }) { return (parent, i, list.count) }
+            for b in list { if let f = find(b.children ?? [], b.id) { return f } }
+            return nil
+        }
+        return find(items, nil)
+    }
+
+    /// Klasör kendi içine taşınamaz.
+    func canMove(_ id: Bookmark.ID, to target: BookmarkTarget) -> Bool {
+        guard let moving = item(id) else { return false }
+        guard let parent = target.parent else { return true }
+        func holds(_ b: Bookmark) -> Bool { b.id == parent || (b.children ?? []).contains(where: holds) }
+        return !holds(moving) && item(parent)?.isFolder == true
+    }
+
+    /// `target.index` öğe yerinden alınmadan önceki sıradır.
+    @discardableResult
+    func move(_ id: Bookmark.ID, to target: BookmarkTarget) -> Bool {
+        guard canMove(id, to: target), let moving = item(id), let old = location(of: id) else { return false }
+        var list = Self.prune(items) { $0.id == id }
+        let shift = old.parent == target.parent && target.index.map { old.index < $0 } == true ? 1 : 0
+        func insert(_ l: inout [Bookmark]) { l.insert(moving, at: min(max((target.index ?? l.count) - shift, 0), l.count)) }
+        func walk(_ l: inout [Bookmark]) -> Bool {
+            for i in l.indices where l[i].children != nil {
+                if l[i].id == target.parent { insert(&l[i].children!); return true }
+                if walk(&l[i].children!) { return true }
+            }
+            return false
+        }
+        if target.parent == nil { insert(&list) } else if !walk(&list) { return false }
+        if list != items { items = list; save() }
+        return true
     }
 
     func contains(_ url: URL) -> Bool {
@@ -81,15 +128,16 @@ final class BookmarkStore {
     }
 
     private func removeAll(where match: (Bookmark) -> Bool) {
-        func prune(_ list: [Bookmark]) -> [Bookmark] {
-            list.filter { !match($0) }.map { b in
-                var b = b
-                b.children = b.children.map(prune)
-                return b
-            }
-        }
-        items = prune(items)
+        items = Self.prune(items, match)
         save()
+    }
+
+    private static func prune(_ list: [Bookmark], _ match: (Bookmark) -> Bool) -> [Bookmark] {
+        list.filter { !match($0) }.map { b in
+            var b = b
+            b.children = b.children.map { prune($0, match) }
+            return b
+        }
     }
 
     private func edit(_ id: Bookmark.ID, _ change: (inout Bookmark) -> Void) {

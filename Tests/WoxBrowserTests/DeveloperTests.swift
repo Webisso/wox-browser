@@ -153,7 +153,7 @@ import Testing
         }
         // Aynadaki bağlantı
         _ = try await t.mirrors[0].webView.evaluateJavaScript("document.getElementById('l').click()")
-        try await eventually("hepsi B") { t.title == "B" && t.mirrors.allSatisfy { $0.webView.title == "B" } }
+        try await eventually("hepsi B") { t.title == "B" && !t.isLoading && t.mirrors.allSatisfy { $0.webView.title == "B" && !$0.webView.isLoading } }
         t.goBack()
         try await eventually("hepsi geri döndü") { t.title == "A" && t.mirrors.allSatisfy { $0.webView.title == "A" && !$0.webView.isLoading } }
 

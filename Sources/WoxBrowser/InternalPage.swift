@@ -98,7 +98,7 @@ struct MainMenuItems: View {
             Button("Yeni Klasör…") { BookmarkEditor.newFolder(in: browser.bookmarks) }
             Button("İçe Aktar…") { BookmarkImporter.run(into: browser) }
             Divider()
-            Toggle("Çubuğu Göster", isOn: Bindable(manager.settings).values.showsBookmarkBar)
+            BarPlaceMenu(settings: manager.settings)
             BarStylePicker(settings: manager.settings)
             Divider()
             Button("Yer İşaretlerini Yönet…") { manager.showSettings(.bookmarks) }
@@ -118,5 +118,6 @@ struct MainMenuItems: View {
         Button("Alan Adı Sorgula", systemImage: "network") { browser.lookUpActiveSite() }
         Divider()
         Button("Ayarlar…", systemImage: "gearshape") { manager.showSettings() }
+        Button("WoxBrowser Hakkında", systemImage: "info.circle") { manager.showAbout() }
     }
 }

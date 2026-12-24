@@ -4,7 +4,10 @@ import SwiftUI
 /// Chrome tarzı yer işareti çubuğu: klasörler açılır menüdür, sığmayanlar » menüsüne gider.
 struct BookmarkBar: View {
     @Environment(Browser.self) private var browser
-    @State private var deleting: Bookmark?
+    /// Listesi açık klasör; `Self.overflow` sığmayanlar listesidir.
+    @State private var open: Bookmark.ID?
+    @State private var closed: (id: Bookmark.ID, at: Date)?
+    private static let overflow = UUID()
 
     var body: some View {
         let items = browser.bookmarks.items
@@ -17,15 +20,15 @@ struct BookmarkBar: View {
                         .font(.system(size: 12)).foregroundStyle(.secondary).padding(.leading, 8)
                 }
                 ForEach(items.prefix(visible)) { item($0, style) }
-                Spacer(minLength: 0)
+                Color.clear.contentShape(.rect).bookmarkDrop(BookmarkTarget(index: visible), in: browser.bookmarks)
                 if visible < items.count {
-                    Menu { BookmarkMenu(items: Array(items.dropFirst(visible))) } label: {
-                        Image(systemName: "chevron.right.2").font(.system(size: 11))
-                            .frame(width: Self.overflowWidth, height: 24).contentShape(.rect)
-                    }
-                    .barMenu()
-                    .help("Diğer yer işaretleri")
-                    .accessibilityLabel("Diğer yer işaretleri")
+                    Image(systemName: "chevron.right.2").font(.system(size: 11))
+                        .frame(width: Self.overflowWidth, height: 24).contentShape(.rect)
+                        .onTapGesture { toggle(Self.overflow) }
+                        .bookmarkDrop(BookmarkTarget(index: items.count), in: browser.bookmarks)
+                        .popover(isPresented: isOpen(Self.overflow), arrowEdge: .bottom) { FolderList(folder: nil, skipping: visible) { open = nil } }
+                        .help("Diğer yer işaretleri")
+                        .accessibilityLabel("Diğer yer işaretleri").accessibilityAddTraits(.isButton).accessibilityAction { toggle(Self.overflow) }
                 }
             }
             .padding(.horizontal, 8)
@@ -35,52 +38,36 @@ struct BookmarkBar: View {
                 Button("Yeni Klasör…") { BookmarkEditor.newFolder(in: browser.bookmarks) }
                 Divider()
                 BarStylePicker(settings: browser.settings)
-                Button("Çubuğu Gizle") { browser.settings.values.showsBookmarkBar = false }
+                BarPlaceMenu(settings: browser.settings)
             }
         }
         .frame(height: 30)
-        .confirmationDialog(
-            "“\(deleting?.displayName ?? "")” silinsin mi?",
-            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            presenting: deleting
-        ) { b in
-            Button("Sil", role: .destructive) { browser.bookmarks.remove(b.id) }
-            Button("Vazgeç", role: .cancel) {}
-        } message: { b in
-            Text("İçindeki \(b.linkCount) yer işareti de silinecek.")
-        }
     }
 
-    @ViewBuilder private func item(_ b: Bookmark, _ style: Preferences.BarStyle) -> some View {
-        if let children = b.children {
-            Menu { BookmarkMenu(items: children) } label: { BarLabel(bookmark: b, style: style) }
-                .barMenu()
-                .frame(width: Self.width(of: b, style: style))
-                .help(b.displayName)
-                .accessibilityLabel(b.displayName)
-                .contextMenu { editItems(b) }
-        } else if let url = b.url {
-            Button { browser.open(bookmark: url) } label: { BarLabel(bookmark: b, style: style) }
-                .buttonStyle(.plain)
-                .frame(width: Self.width(of: b, style: style))
-                .accessibilityLabel(b.displayName)
-                .help("\(b.displayName)\n\(url.absoluteString)")
-                .contextMenu {
-                    Button("Yeni Sekmede Aç") { browser.newTab(url: url) }
-                    Divider()
-                    editItems(b)
-                }
-        }
+    private func item(_ b: Bookmark, _ style: Preferences.BarStyle) -> some View {
+        let width = Self.width(of: b, style: style)
+        func act() { if let url = b.url { browser.open(bookmark: url) } else { toggle(b.id) } }
+        return BarLabel(bookmark: b, style: style)
+            .frame(width: width)
+            .onTapGesture(perform: act)
+            .bookmarkDrag(b, in: browser.bookmarks, length: width, axis: .horizontal)
+            .contextMenu { BookmarkItemMenu(item: b, browser: browser) }
+            .popover(isPresented: isOpen(b.id), arrowEdge: .bottom) { FolderList(folder: b.id) { open = nil } }
+            .help(b.url.map { "\(b.displayName)\n\($0.absoluteString)" } ?? b.displayName)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(b.displayName)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { act() }
     }
 
-    @ViewBuilder private func editItems(_ b: Bookmark) -> some View {
-        if b.isFolder { FolderColorMenu(folder: b, store: browser.bookmarks) }
-        Button(b.isFolder ? "Yeniden Adlandır…" : "Düzenle…") { BookmarkEditor.edit(b, in: browser.bookmarks) }
-        Button("Sil") {
-            if b.linkCount > 0, b.isFolder { deleting = b } else { browser.bookmarks.remove(b.id) }
-        }
-        Divider()
-        Button("Yeni Klasör…") { BookmarkEditor.newFolder(in: browser.bookmarks) }
+    private func isOpen(_ id: Bookmark.ID) -> Binding<Bool> {
+        Binding { open == id } set: { if !$0, open == id { open = nil; closed = (id, .now) } }
+    }
+
+    /// Açık listenin düğmesine basmak önce listeyi kapatır; aynı tıklama onu geri açmasın.
+    private func toggle(_ id: Bookmark.ID) {
+        if let closed, closed.id == id, Date.now.timeIntervalSince(closed.at) < 0.4 { return self.closed = nil }
+        open = open == id ? nil : id
     }
 
     // MARK: Yerleşim
@@ -164,6 +151,24 @@ struct BarStylePicker: View {
     }
 }
 
+/// Çubuğun nerede görüneceği.
+struct BarPlaceToggles: View {
+    @Bindable var settings: AppSettings
+
+    var body: some View {
+        ForEach(Preferences.BarPlace.allCases) { place in
+            Toggle(place.name, isOn: Binding { settings.values.barPlaces.contains(place) } set: { on in
+                if on { settings.values.barPlaces.insert(place) } else { settings.values.barPlaces.remove(place) }
+            })
+        }
+    }
+}
+
+struct BarPlaceMenu: View {
+    let settings: AppSettings
+    var body: some View { Menu("Çubuğu Göster") { BarPlaceToggles(settings: settings) } }
+}
+
 /// Klasörün içeriği; alt klasörler iç içe menü olur.
 struct BookmarkMenu: View {
     let items: [Bookmark]
@@ -207,6 +212,10 @@ struct StarMenu: View {
                             }
                         }
                     }
+                }
+                if !browser.start.favorites.contains(url) {
+                    Divider()
+                    Button("Yeni Sekme Favorilerine Ekle") { browser.start.favorites.add(.link(tab.displayTitle, url)) }
                 }
             } label: {
                 Image(systemName: saved ? "star.fill" : "star")

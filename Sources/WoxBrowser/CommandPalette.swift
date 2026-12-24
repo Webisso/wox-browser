@@ -194,11 +194,13 @@ enum PaletteItems {
                 command("Yazı Tipi Bilgisi", "textformat") { DispatchQueue.main.async { b.showOverlay(.font) } },
                 command("Cetvel", "ruler") { DispatchQueue.main.async { b.showOverlay(.ruler) } },
                 command("Formu Örnek Bilgilerle Doldur", "square.and.pencil") { b.fillForm() },
+                command("Sayfanın QR Kodu", "qrcode") { b.showQR() },
+                command("Bu Sitede Kopyalamaya İzin Ver/Verme", "doc.on.doc") { b.toggleCopyUnlock() },
                 command("Web Denetçisi", "hammer", "⌥⌘I") { if let w = b.active.webView { Inspector.toggle(for: w) } },
             ]
         }
         list += [
-            command("Yer İşareti Çubuğunu Göster/Gizle", "menubar.rectangle", "⇧⌘B") { b.settings.values.showsBookmarkBar.toggle() },
+            command("Yer İşareti Çubuğunu Burada Göster/Gizle", "menubar.rectangle", "⇧⌘B") { b.toggleBookmarkBar() },
             command("Sayfaları Karart (Aç/Kapat)", "moon", "⇧⌘D") { b.settings.values.darkPages.toggle() },
             command("Geçmişi Göster", "clock", "⌘Y") { b.show(.history) },
             command("İndirilenler", "arrow.down.circle", "⌥⌘L") { b.show(.downloads) },
