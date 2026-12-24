@@ -91,6 +91,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             bookmarks: BookmarkStore(file: JSONFile(url: dir.appending(path: "yer-isaretleri.json"))),
             favicons: FaviconStore(folder: dir.appending(path: "ikonlar")),
             settings: settings,
+            zoomFile: JSONFile(url: dir.appending(path: "yakinlastirma.json")),
             configuration: WebEngine.makeConfiguration(store: store)
         )
         browsers[id] = b

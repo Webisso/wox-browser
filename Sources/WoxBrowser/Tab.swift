@@ -11,6 +11,7 @@ final class Tab: Identifiable {
 
     let id = UUID()
     private(set) var webView: WKWebView?
+    private(set) var page: PageBox?
     private(set) var url: URL? { didSet { if url != oldValue { browser?.sessionChanged() } } }
     private(set) var title = "" { didSet { if title != oldValue { browser?.sessionChanged() } } }
     private(set) var isLoading = false
@@ -88,6 +89,13 @@ final class Tab: Identifiable {
         }
     }
 
+    func reloadIgnoringCache() {
+        if failure == nil, webView?.url != nil { webView?.reloadFromOrigin() } else { reload() }
+    }
+
+    /// Sitenin kayıtlı yakınlaştırmasını uygular.
+    func applyZoom() { webView?.pageZoom = browser?.zoom(for: url) ?? 1 }
+
     func stop() { webView?.stopLoading() }
 
     // MARK: WKWebView bağlantısı
@@ -98,6 +106,8 @@ final class Tab: Identifiable {
         webView.uiDelegate = delegate
         self.delegate = delegate
         self.webView = webView
+        page = PageBox(webView)
+        applyZoom()
 
         observers = [
             webView.observe(\.url) { [weak self] w, _ in
@@ -130,10 +140,13 @@ final class Tab: Identifiable {
 
     func discardWebView() {
         observers = []
+        if let webView { Inspector.close(for: webView) }
         webView?.stopLoading()
         webView?.navigationDelegate = nil
         webView?.uiDelegate = nil
         webView?.removeFromSuperview()
+        page?.removeFromSuperview()
+        page = nil
         webView = nil
         delegate = nil
         editedFrames = []
@@ -168,6 +181,7 @@ final class Tab: Identifiable {
     private func isBusy(_ webView: WKWebView) async -> Bool {
         if webView.cameraCaptureState != .none || webView.microphoneCaptureState != .none { return true }
         if webView.fullscreenState != .notInFullscreen { return true }
+        if Inspector.isVisible(for: webView) { return true }
         if Self.isPlayingAudio(webView) { return true }
         if await webView.requestMediaPlaybackState() == .playing { return true }
 
@@ -213,7 +227,10 @@ final class Tab: Identifiable {
         }
     }
 
-    func pageReplaced() { editedFrames = [] }
+    func pageReplaced() {
+        editedFrames = []
+        applyZoom()
+    }
 
     func formEdited(in frame: WKFrameInfo) {
         if !frame.isMainFrame { editedFrames.append(frame) }

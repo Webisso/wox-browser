@@ -24,6 +24,12 @@ struct Toolbar: View {
                     onSubmit: { browser.open(address: $0); DispatchQueue.main.async { browser.focusPage() } },
                     onCancel: { browser.focusPage() }
                 )
+                let zoom = browser.zoom(for: tab.url)
+                if zoom != 1 {
+                    Button("%\(Int((zoom * 100).rounded()))") { browser.zoom(0) }
+                        .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(.secondary)
+                        .help("Gerçek boyuta dön")
+                }
                 StarMenu()
             }
             .padding(.leading, 12)

@@ -33,7 +33,7 @@ struct ContentView: View {
     private var page: some View {
         let tab = browser.active
         return ZStack {
-            WebContainer(webView: tab.webView)
+            WebContainer(page: tab.page)
             if let failure = tab.failure {
                 ContentUnavailableView {
                     Label("Sayfa açılamadı", systemImage: "wifi.exclamationmark")
@@ -52,5 +52,8 @@ struct ContentView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topTrailing) {
+            if browser.isFinding { FindBar(browser: browser) }
+        }
     }
 }

@@ -62,7 +62,7 @@ import Testing
             let center = page.convert(NSPoint(x: 500, y: 200), to: nil)
             let hit = w.contentView!.hitTest(w.contentView!.superview!.convert(center, from: nil))
             #expect(hit?.isDescendant(of: page) == true)
-            #expect((tab === k ? y : k).webView?.superview == nil)
+            #expect((tab === k ? y : k).webView?.window == nil)
         }
     }
 

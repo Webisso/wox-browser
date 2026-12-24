@@ -16,6 +16,16 @@ final class Browser {
     let favicons: FaviconStore
     let settings: AppSettings
     @ObservationIgnored let configuration: WKWebViewConfiguration
+    // Sayfada bul
+    private(set) var isFinding = false
+    private(set) var findFailed = false
+    private(set) var findFocusRequest = 0
+    var findText = ""
+
+    /// Site başına yakınlaştırma; %100 olanlar tutulmaz.
+    private(set) var zooms: [String: Double]
+    @ObservationIgnored private let zoomFile: JSONFile<[String: Double]>?
+
     @ObservationIgnored private let sessionFile: JSONFile<Session>?
     @ObservationIgnored private var isShutDown = false
     @ObservationIgnored private var sleepTimer: Task<Void, Never>?
@@ -24,11 +34,14 @@ final class Browser {
     /// `sessionFile` verilmezse hiçbir şey diske yazılmaz (testler için).
     init(sessionFile: JSONFile<Session>? = nil, bookmarks: BookmarkStore = BookmarkStore(),
          favicons: FaviconStore = FaviconStore(), settings: AppSettings = AppSettings(),
+         zoomFile: JSONFile<[String: Double]>? = nil,
          configuration: WKWebViewConfiguration = WebEngine.makeConfiguration(store: .nonPersistent())) {
         self.bookmarks = bookmarks
         self.favicons = favicons
         self.settings = settings
         self.configuration = configuration
+        self.zoomFile = zoomFile
+        zooms = zoomFile?.load() ?? [:]
         self.sessionFile = sessionFile
         let saved = settings.values.launch == .restore ? sessionFile?.load() : nil
         var restored = saved?.tabs.map { Tab(url: $0.url, title: $0.title) } ?? []
@@ -99,6 +112,7 @@ final class Browser {
 
     func select(_ tab: Tab) {
         active.lastUsed = .now
+        if activeID != tab.id { isFinding = false; findFailed = false }
         activeID = tab.id
         tab.lastUsed = .now
         tab.wake()
@@ -178,6 +192,54 @@ final class Browser {
     func bookmarkActivePage(in folder: Bookmark.ID? = nil) {
         guard let url = active.url, !bookmarks.contains(url) else { return }
         bookmarks.add(.link(active.displayTitle, url), to: folder)
+    }
+
+    // MARK: Sayfada bul
+
+    func startFind() {
+        guard active.webView != nil else { return }
+        isFinding = true
+        findFocusRequest += 1
+    }
+
+    func endFind() {
+        isFinding = false
+        findFailed = false
+        focusPage()
+    }
+
+    /// `restart`: yazı değişti; bulunan yerden ileri atlamadan yeniden ara.
+    func find(forward: Bool, restart: Bool = false) {
+        guard let webView = active.webView, !findText.isEmpty else { return findFailed = false }
+        let text = findText
+        let c = WKFindConfiguration()
+        c.backwards = !forward
+        c.wraps = true
+        Task {
+            if restart { _ = try? await webView.callAsyncJavaScript("getSelection().collapseToStart()", contentWorld: PageWatch.world) }
+            let result = try? await webView.find(text, configuration: c)
+            if text == findText { findFailed = result?.matchFound == false }
+        }
+    }
+
+    // MARK: Yakınlaştırma
+
+    static let zoomSteps = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+
+    func zoom(for url: URL?) -> Double { url?.host().flatMap { zooms[$0] } ?? 1 }
+
+    /// +1 büyütür, -1 küçültür, 0 gerçek boyuta döndürür. Aynı sitenin bütün sekmelerine uygulanır.
+    func zoom(_ direction: Int) {
+        guard let host = active.url?.host() else { return }
+        let now = zoom(for: active.url)
+        let new: Double = switch direction {
+        case 1...: Self.zoomSteps.first { $0 > now + 0.001 } ?? now
+        case ..<0: Self.zoomSteps.last { $0 < now - 0.001 } ?? now
+        default: 1
+        }
+        zooms[host] = new == 1 ? nil : new
+        try? zoomFile?.save(zooms)
+        for tab in tabs where tab.url?.host() == host { tab.applyZoom() }
     }
 
     // MARK: Adres çubuğu

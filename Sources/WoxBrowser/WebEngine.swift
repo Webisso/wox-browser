@@ -10,6 +10,7 @@ enum WebEngine {
         c.preferences.isElementFullscreenEnabled = true
         // Kullanıcı tıklamadan açılmak istenen pencereleri engelle.
         c.preferences.javaScriptCanOpenWindowsAutomatically = false
+        Inspector.enable(on: c)
         PageWatch.install(on: c.userContentController)
         return c
     }
@@ -18,6 +19,7 @@ enum WebEngine {
         let w = WKWebView(frame: .zero, configuration: configuration)
         w.allowsBackForwardNavigationGestures = true
         w.allowsMagnification = true
+        w.isInspectable = true
         return w
     }
 }
