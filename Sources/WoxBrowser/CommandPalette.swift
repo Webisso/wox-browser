@@ -208,6 +208,7 @@ enum PaletteItems {
             command("Çerez Yöneticisi", "circle.grid.2x2") { m.showLibrary(.cookies) },
             command("Yerel Depo (localStorage)", "externaldrive") { m.showLibrary(.storage) },
             command("Ayarlar", "gearshape", "⌘,") { m.showSettings() },
+            command("Güncellemeleri Denetle", "arrow.triangle.2.circlepath") { m.checkForUpdates() },
             command("Yeni Profil", "person.badge.plus") { m.askForNewProfile() },
         ]
         return list

@@ -37,6 +37,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     @ObservationIgnored private var lastLook: PageLook?
     @ObservationIgnored private var aboutWindow: NSWindow?
     let localServers = LocalServers()
+    let updater: Updater
 
     @ObservationIgnored private var openIDs: [Profile.ID] = []
     @ObservationIgnored private(set) var toRemove: [Profile.ID] = []
@@ -51,6 +52,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         self.root = root
         settings = AppSettings(file: JSONFile(url: root.appending(path: "ayarlar.json")))
         blocker = ContentBlocker(settings: settings)
+        updater = Updater(settings: settings)
         file = JSONFile(url: root.appending(path: "profiller.json"))
         super.init()
         if let saved = file.load(), !saved.profiles.isEmpty {
@@ -325,6 +327,24 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         w.makeKeyAndOrderFront(nil)
     }
 
+    /// Yeni sürüm varsa öndeki pencerede sorar.
+    func askForUpdateAtLaunch() async {
+        guard await updater.checkAtLaunch(), let window = currentID.flatMap({ windows[$0] }) ?? windows.values.first, window.attachedSheet == nil else { return }
+        let sheet = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+        sheet.isReleasedWhenClosed = false
+        sheet.contentView = NSHostingView(rootView: UpdatePrompt(updater: updater) { [weak window, weak sheet] in
+            if let sheet { window?.endSheet(sheet) }
+        })
+        // Yoksa macOS, soru açıkken uygulamanın kapanmasına (⌘Q ve güncelleme sonrası yeniden başlatma) izin vermez.
+        sheet.preventsApplicationTerminationWhenModal = false
+        window.beginSheet(sheet, completionHandler: nil)
+    }
+
+    func checkForUpdates() {
+        showAbout()
+        Task { await updater.check() }
+    }
+
     func showAbout() {
         if aboutWindow == nil {
             let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
@@ -334,7 +354,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             w.isMovableByWindowBackground = true
             w.isReleasedWhenClosed = false
             w.isRestorable = false
-            let view = NSHostingView(rootView: AboutView().ignoresSafeArea())
+            let view = NSHostingView(rootView: AboutView(updater: updater).ignoresSafeArea())
             w.contentView = view
             w.setContentSize(view.fittingSize)
             w.center()

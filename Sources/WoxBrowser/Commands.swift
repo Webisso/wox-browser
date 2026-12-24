@@ -9,6 +9,7 @@ struct BrowserCommands: Commands {
 
         CommandGroup(replacing: .appInfo) {
             Button("WoxBrowser Hakkında") { manager.showAbout() }
+            Button("Güncellemeleri Denetle…") { manager.checkForUpdates() }
         }
         CommandGroup(replacing: .appSettings) {
             Button("Ayarlar…") { manager.showSettings() }.keyboardShortcut(",")

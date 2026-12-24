@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         manager.followPageSettings()
         manager.openInitialWindows()
         Task { await manager.removeLeftoverStores() }
+        Task { await manager.askForUpdateAtLaunch() }
     }
 
     func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows visible: Bool) -> Bool {

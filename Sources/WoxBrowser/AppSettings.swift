@@ -67,6 +67,10 @@ struct Preferences: Codable, Equatable {
     var downloadFolder = ""
     var asksDownloadLocation = false
     var savesHistory = true
+    /// Açılışta yeni sürüm var mı diye bakılır.
+    var checksForUpdates = true
+    /// Kullanıcının atladığı sürüm; açılışta bir daha sorulmaz.
+    var skippedVersion = ""
     /// 0: süresiz
     var historyDays = 90
     var showsEnvironment = true
@@ -102,6 +106,8 @@ struct Preferences: Codable, Equatable {
         downloadFolder = read(.downloadFolder, downloadFolder)
         asksDownloadLocation = read(.asksDownloadLocation, asksDownloadLocation)
         savesHistory = read(.savesHistory, savesHistory)
+        checksForUpdates = read(.checksForUpdates, checksForUpdates)
+        skippedVersion = read(.skippedVersion, skippedVersion)
         historyDays = read(.historyDays, historyDays)
         showsEnvironment = read(.showsEnvironment, showsEnvironment)
         environments = read(.environments, environments)

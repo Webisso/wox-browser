@@ -64,6 +64,9 @@ private struct GeneralSettings: View {
                     Text("Yeni sekme açılsın").tag(Preferences.Launch.newTab)
                 }
             }
+            Section {
+                Toggle("Açılışta yeni sürüm var mı bak", isOn: $settings.values.checksForUpdates)
+            } header: { Text("Güncelleme") } footer: { Text("Yalnızca GitHub'daki sürüm sayfasına bakılır.") }
             Section("Yeni sekme") {
                 Picker("Yeni sekmede göster", selection: $settings.values.newTab) {
                     Text("Başlangıç sayfası").tag(Preferences.NewTab.start)
