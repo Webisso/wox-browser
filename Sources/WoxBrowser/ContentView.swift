@@ -8,6 +8,7 @@ struct ContentView: View {
         VStack(spacing: 0) {
             TabStrip()
             Toolbar()
+            BookmarkBar()
             Divider()
             page
         }

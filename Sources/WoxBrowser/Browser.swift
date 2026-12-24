@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import WebKit
 
@@ -12,11 +12,13 @@ final class Browser {
     /// Her artışta adres çubuğu odaklanır.
     private(set) var addressFocusRequest = 0
 
+    let bookmarks: BookmarkStore
     @ObservationIgnored private let sessionFile: JSONFile<Session>?
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
 
     /// `sessionFile` verilmezse hiçbir şey diske yazılmaz (testler için).
-    init(sessionFile: JSONFile<Session>? = nil) {
+    init(sessionFile: JSONFile<Session>? = nil, bookmarks: BookmarkStore = BookmarkStore()) {
+        self.bookmarks = bookmarks
         self.sessionFile = sessionFile
         let saved = sessionFile?.load()
         var restored = saved?.tabs.map { Tab(url: $0.url, title: $0.title) } ?? []
@@ -25,6 +27,7 @@ final class Browser {
         activeID = restored[index].id
         tabs = restored
         for tab in tabs { tab.browser = self }
+        bookmarks.onError = { [weak self] in self?.message = $0 }
         // Yalnızca seçili sekme yüklenir; diğerleri tıklanana kadar uykuda kalır.
         active.wake()
         if active.url == nil { addressFocusRequest = 1 }
@@ -106,6 +109,22 @@ final class Browser {
     func selectNeighbor(_ step: Int) {
         guard let i = tabs.firstIndex(where: { $0.id == activeID }) else { return }
         select(tabs[(i + step + tabs.count) % tabs.count])
+    }
+
+    // MARK: Yer işaretleri
+
+    /// Normal tıklama aynı sekmede, ⌘ ile tıklama arka planda yeni sekmede açar.
+    func open(bookmark url: URL) {
+        if NSEvent.modifierFlags.contains(.command) {
+            newTab(url: url, select: false)
+        } else {
+            active.load(url)
+        }
+    }
+
+    func bookmarkActivePage(in folder: Bookmark.ID? = nil) {
+        guard let url = active.url, !bookmarks.contains(url) else { return }
+        bookmarks.add(.link(active.displayTitle, url), to: folder)
     }
 
     // MARK: Adres çubuğu

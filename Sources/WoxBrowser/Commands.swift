@@ -10,6 +10,10 @@ struct BrowserCommands: Commands {
         CommandGroup(replacing: .saveItem) {
             Button("Sekmeyi Kapat") { closeTab() }.keyboardShortcut("w")
         }
+        CommandMenu("Yer İşaretleri") {
+            Button("Sayfayı Çubuğa Ekle") { browser.bookmarkActivePage() }
+                .keyboardShortcut("d").disabled(browser.active.url == nil)
+        }
         CommandMenu("Gezinme") {
             Button("Adres Çubuğuna Git") { browser.focusAddress() }.keyboardShortcut("l")
             Divider()

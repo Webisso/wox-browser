@@ -15,14 +15,18 @@ struct Toolbar: View {
                 IconButton("arrow.clockwise", "Yenile", enabled: tab.url != nil) { tab.reload() }
             }
 
-            AddressField(
-                tabID: tab.id,
-                text: tab.url?.absoluteString ?? "",
-                focusRequest: browser.addressFocusRequest,
-                onSubmit: { browser.open(address: $0); DispatchQueue.main.async { browser.focusPage() } },
-                onCancel: { browser.focusPage() }
-            )
-            .padding(.horizontal, 12)
+            HStack(spacing: 4) {
+                AddressField(
+                    tabID: tab.id,
+                    text: tab.url?.absoluteString ?? "",
+                    focusRequest: browser.addressFocusRequest,
+                    onSubmit: { browser.open(address: $0); DispatchQueue.main.async { browser.focusPage() } },
+                    onCancel: { browser.focusPage() }
+                )
+                StarMenu()
+            }
+            .padding(.leading, 12)
+            .padding(.trailing, 4)
             .frame(height: 28)
             .background(.quaternary.opacity(0.6), in: .capsule)
             .padding(.leading, 4)

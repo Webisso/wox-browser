@@ -2,7 +2,10 @@ import SwiftUI
 
 @main
 struct WoxBrowserApp: App {
-    @State private var browser = Browser(sessionFile: JSONFile(url: AppFolder.url.appending(path: "oturum.json")))
+    @State private var browser = Browser(
+        sessionFile: JSONFile(url: AppFolder.url.appending(path: "oturum.json")),
+        bookmarks: BookmarkStore(file: JSONFile(url: AppFolder.url.appending(path: "yer-isaretleri.json")))
+    )
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
 
     var body: some Scene {
