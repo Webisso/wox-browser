@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Tarayıcının kendi sayfaları; web sayfası gibi sekmede açılır.
 enum InternalPage: String, CaseIterable {
-    case history = "gecmis", downloads = "indirilenler", lookup = "sorgu", chat = "sohbet", bookmarks = "yer-isaretleri"
+    case history = "gecmis", downloads = "indirilenler", lookup = "sorgu", chat = "sohbet", bookmarks = "yer-isaretleri", domains = "domain"
 
     static let scheme = "wox"
 
@@ -21,6 +21,14 @@ enum InternalPage: String, CaseIterable {
         return DomainLookup.domain(from: url.path().trimmingCharacters(in: CharacterSet(charactersIn: "/")))
     }
 
+    static func searchURL(_ name: String) -> URL { domains.url.appending(path: name) }
+
+    /// Boş alan adı sayfasının adresindeki ad.
+    static func searchName(_ url: URL?) -> String? {
+        guard let url, Self(url) == .domains, let (name, suffix) = DomainSearch.split(url.path().trimmingCharacters(in: CharacterSet(charactersIn: "/"))) else { return nil }
+        return suffix.map { "\(name).\($0)" } ?? name
+    }
+
     static func chatURL(_ id: UUID) -> URL { chat.url.appending(path: id.uuidString.lowercased()) }
 
     /// Sohbet sayfasının adresindeki sohbet.
@@ -30,7 +38,7 @@ enum InternalPage: String, CaseIterable {
     }
 
     /// Adresin tanınan bölümü.
-    static func clean(_ url: URL) -> URL? { domain(url).map(lookupURL) ?? chatID(url).map(chatURL) ?? Self(url)?.url }
+    static func clean(_ url: URL) -> URL? { domain(url).map(lookupURL) ?? searchName(url).map(searchURL) ?? chatID(url).map(chatURL) ?? Self(url)?.url }
     static func title(_ url: URL) -> String? { domain(url).map { "\($0) sorgusu" } ?? Self(url)?.title }
 
     var title: String {
@@ -40,6 +48,7 @@ enum InternalPage: String, CaseIterable {
         case .lookup: "Alan Adı Sorgula"
         case .chat: "Claude Sohbeti"
         case .bookmarks: "Yer İşaretleri"
+        case .domains: "Boş Alan Adı Bul"
         }
     }
 
@@ -50,6 +59,7 @@ enum InternalPage: String, CaseIterable {
         case .lookup: "network"
         case .chat: "sparkles"
         case .bookmarks: "star"
+        case .domains: "globe"
         }
     }
 }
@@ -87,6 +97,7 @@ struct InternalPageView: View {
             case .downloads: DownloadsPage()
             case .lookup: LookupPage(tab: tab, domain: InternalPage.domain(tab.url))
             case .bookmarks: BookmarksPage()
+            case .domains: DomainSearchPage(tab: tab)
             case .chat: EmptyView()
             }
         }

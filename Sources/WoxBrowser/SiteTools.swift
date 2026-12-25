@@ -127,6 +127,11 @@ struct DeveloperMenuItems: View {
         }
         .disabled(!isWeb)
         Divider()
+        Group {
+            Button("Boş Alan Adı Bul") { browser?.show(.domains) }
+            Button("Alan Adı Sorgula") { browser?.lookUpActiveSite() }
+        }
+        .disabled(browser == nil)
         if let browser, let key = SiteEnvironment.key(tab?.url), isWeb {
             let settings = browser.settings
             Menu("Ortam: \(key)") {

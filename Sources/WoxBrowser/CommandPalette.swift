@@ -206,6 +206,7 @@ enum PaletteItems {
             command("Geçmişi Göster", "clock", "⌘Y") { b.show(.history) },
             command("İndirilenler", "arrow.down.circle", "⌥⌘L") { b.show(.downloads) },
             command("Alan Adı Sorgula (alt alan adları, DNS, WHOIS, yönlendirme)", "network") { b.lookUpActiveSite() },
+            command("Boş Alan Adı Bul (domain ara)", "globe") { b.show(.domains) },
             command("Claude ile Sohbet (paneli aç/kapat)", "sparkles", "⌥⌘A") { b.showsChat.toggle() },
             command("Yeni Claude Sohbeti Sekmesi", "sparkles") { b.showChat(b.chats.new().id) },
             command("Çerez Yöneticisi", "circle.grid.2x2") { m.showLibrary(.cookies) },

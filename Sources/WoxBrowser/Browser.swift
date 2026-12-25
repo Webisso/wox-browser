@@ -177,6 +177,9 @@ final class Browser {
         if let host = active.url?.host(), active.internalPage == nil, !SiteSecurity.isLocal(host) { lookUp(host, .subdomains) } else { show(.lookup) }
     }
 
+    /// Boş alan adı araması; sonuçlar sekme değişince kaybolmaz.
+    @ObservationIgnored let domains = DomainSearch()
+
     func lookup(for domain: String) -> DomainLookup {
         if let old = lookups[domain] { return old }
         let new = DomainLookup(domain: domain)
