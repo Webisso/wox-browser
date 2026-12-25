@@ -41,11 +41,10 @@ final class Browser {
     private(set) var findFocusRequest = 0
     var findText = ""
 
-    /// Site başına yakınlaştırma; %100 olanlar tutulmaz.
-    private(set) var zooms: [String: Double]
-    @ObservationIgnored private let zoomFile: JSONFile<[String: Double]>?
+    /// Profilin bütün pencerelerinde ortak.
+    let zooms: ZoomStore
 
-    @ObservationIgnored private let sessionFile: JSONFile<Session>?
+    @ObservationIgnored private var sessionFile: JSONFile<Session>?
     @ObservationIgnored private var isShutDown = false
     @ObservationIgnored private var sleepTimer: Task<Void, Never>?
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
@@ -54,8 +53,8 @@ final class Browser {
     init(sessionFile: JSONFile<Session>? = nil, bookmarks: BookmarkStore = BookmarkStore(),
          favicons: FaviconStore = FaviconStore(), settings: AppSettings = AppSettings(), isTemporary: Bool = false,
          history: HistoryStore = HistoryStore(), downloads: DownloadStore? = nil,
-         zoomFile: JSONFile<[String: Double]>? = nil, start: StartStore = StartStore(), chats: ChatStore? = nil,
-         configuration: WKWebViewConfiguration = WebEngine.makeConfiguration(store: .nonPersistent())) {
+         zooms: ZoomStore = ZoomStore(), start: StartStore = StartStore(), chats: ChatStore? = nil,
+         configuration: WKWebViewConfiguration = WebEngine.makeConfiguration(store: .nonPersistent()), adopting tab: Tab? = nil) {
         self.bookmarks = bookmarks
         self.favicons = favicons
         self.settings = settings
@@ -63,13 +62,12 @@ final class Browser {
         self.history = history
         self.downloads = downloads ?? DownloadStore(settings: settings)
         self.configuration = configuration
-        self.zoomFile = zoomFile
+        self.zooms = zooms
         self.start = start
         self.chats = chats ?? ChatStore(settings: settings)
-        zooms = zoomFile?.load() ?? [:]
         self.sessionFile = sessionFile
-        let saved = settings.values.launch == .restore ? sessionFile?.load() : nil
-        var restored = saved?.tabs.map { Tab(url: $0.url, title: $0.title) } ?? []
+        let saved = tab == nil && settings.values.launch == .restore ? sessionFile?.load() : nil
+        var restored = saved?.tabs.map { Tab(url: $0.url, title: $0.title) } ?? [tab].compactMap(\.self)
         if restored.isEmpty { restored = [Tab(url: settings.values.newTabURL)] }
         let index = min(max(saved?.activeIndex ?? 0, 0), restored.count - 1)
         activeID = restored[index].id
@@ -81,14 +79,31 @@ final class Browser {
             tidyGroups()
         }
         installPageScripts()
-        bookmarks.onError = { [weak self] in self?.message = $0 }
-        start.favorites.onError = bookmarks.onError
+        showErrorsHere()
         // Yalnızca seçili sekme yüklenir; diğerleri tıklanana kadar uykuda kalır.
         active.wake()
         if active.url == nil { addressFocusRequest = 1 }
     }
 
+    /// Aynı profilin yeni penceresi; `tab` verilirse onu alır, yoksa `sessionFile`'daki sekmeleri açar.
+    func sibling(sessionFile: JSONFile<Session>?, adopting tab: Tab? = nil) -> Browser {
+        Browser(sessionFile: sessionFile, bookmarks: bookmarks, favicons: favicons, settings: settings, isTemporary: isTemporary,
+                history: history, downloads: downloads, zooms: zooms, start: start, chats: chats, configuration: configuration, adopting: tab)
+    }
+
+    /// Ortak yer işaretlerinin hataları öndeki pencerede görünür.
+    func showErrorsHere() {
+        bookmarks.onError = { [weak self] in self?.message = $0 }
+        start.favorites.onError = bookmarks.onError
+    }
+
     // MARK: Oturum
+
+    /// Bundan sonra oturumu başka dosyaya yazar.
+    func moveSession(to file: JSONFile<Session>?) {
+        sessionFile = file
+        saveSession()
+    }
 
     var session: Session {
         Session(tabs: tabs.map { .init(url: $0.url, title: $0.title, group: $0.groupID) },
@@ -200,6 +215,31 @@ final class Browser {
     func close(_ tab: Tab) {
         guard let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
         if tabs.count == 1 { newTab() }
+        remove(tab, at: index)
+        tab.discardWebView()
+    }
+
+    /// Sekmeyi sayfasını kapatmadan bırakır; başka pencere alabilir.
+    func release(_ tab: Tab) {
+        guard let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
+        if tabs.count == 1 {
+            let blank = Tab()
+            blank.browser = self
+            tabs.append(blank)
+        }
+        remove(tab, at: index)
+        tab.groupID = nil
+        tab.browser = nil
+    }
+
+    /// Başka pencerenin bıraktığı sekmeyi alır.
+    func take(_ tab: Tab, at index: Int) {
+        tab.browser = self
+        tabs.insert(tab, at: groups.isEmpty ? min(max(index, 0), tabs.count) : tabs.count)
+        select(tab)
+    }
+
+    private func remove(_ tab: Tab, at index: Int) {
         tabs.remove(at: index)
         if activeID == tab.id {
             // Daraltılmış grupları açmadan en yakın sekmeye geç.
@@ -207,8 +247,8 @@ final class Browser {
             select(tabs[index...].first { visible.contains($0.id) } ?? tabs[..<index].last { visible.contains($0.id) }
                 ?? tabs[min(index, tabs.count - 1)])
         }
-        tab.discardWebView()
         tidyGroups()
+        sessionChanged()
     }
 
     /// Sonraki (+1) veya önceki (-1) görünür sekme; uçlarda başa döner.
@@ -241,13 +281,15 @@ final class Browser {
         }
     }
 
-    /// Pencere kapanırken sayfaları ve zamanlayıcıları bırakır.
-    func shutDown(saving: Bool) {
+    /// Pencere kapanırken sayfaları ve zamanlayıcıları bırakır. Profilin başka penceresi açıksa indirmeler ve sohbet sürer.
+    func shutDown(saving: Bool, isLast: Bool = true) {
         sleepTimer?.cancel()
         if saving { saveSession() } else { pendingSave?.cancel() }
         isShutDown = true
-        downloads.cancelAll()
-        chats.stopAll()
+        if isLast {
+            downloads.cancelAll()
+            chats.stopAll()
+        }
         for tab in tabs { tab.discardWebView() }
     }
 
@@ -343,7 +385,7 @@ final class Browser {
 
     static let zoomSteps = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]
 
-    func zoom(for url: URL?) -> Double { url?.host().flatMap { zooms[$0] } ?? 1 }
+    func zoom(for url: URL?) -> Double { url?.host().flatMap { zooms.values[$0] } ?? 1 }
 
     /// +1 büyütür, -1 küçültür, 0 gerçek boyuta döndürür. Aynı sitenin bütün sekmelerine uygulanır.
     func zoom(_ direction: Int) {
@@ -354,8 +396,7 @@ final class Browser {
         case ..<0: Self.zoomSteps.last { $0 < now - 0.001 } ?? now
         default: 1
         }
-        zooms[host] = new == 1 ? nil : new
-        try? zoomFile?.save(zooms)
+        zooms.set(new, for: host)
         for tab in tabs where tab.url?.host() == host { tab.applyZoom() }
     }
 
@@ -371,5 +412,22 @@ final class Browser {
     func focusPage() {
         guard let webView = active.webView else { return }
         webView.window?.makeFirstResponder(webView)
+    }
+}
+
+/// Site başına yakınlaştırma; %100 olanlar tutulmaz.
+@Observable
+final class ZoomStore {
+    private(set) var values: [String: Double]
+    @ObservationIgnored private let file: JSONFile<[String: Double]>?
+
+    init(file: JSONFile<[String: Double]>? = nil) {
+        self.file = file
+        values = file?.load() ?? [:]
+    }
+
+    func set(_ zoom: Double, for host: String) {
+        values[host] = zoom == 1 ? nil : zoom
+        try? file?.save(values)
     }
 }

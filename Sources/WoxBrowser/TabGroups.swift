@@ -304,7 +304,7 @@ struct TabGroupMenuItems: View {
 
 /// Sekmeye sağ tıklayınca açılan menü.
 enum TabMenu {
-    static func make(for tab: Tab, in browser: Browser) -> NSMenu {
+    static func make(for tab: Tab, in browser: Browser, _ manager: ProfileManager) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.addItem(Self.item("Yeni Gruba Ekle", "plus.rectangle.on.folder") { browser.startGroup(with: tab) })
@@ -323,6 +323,9 @@ enum TabMenu {
         }
         if tab.groupID != nil { menu.addItem(Self.item("Gruptan Çıkar", "folder.badge.minus") { browser.move(tab, toGroup: nil) }) }
         menu.addItem(.separator())
+        let window = Self.item("Yeni Pencereye Taşı", "macwindow.badge.plus") { manager.detach(tab, from: browser) }
+        window.isEnabled = browser.tabs.count > 1
+        menu.addItem(window)
         let reload = Self.item("Yenile", "arrow.clockwise") { tab.reload() }
         reload.isEnabled = tab.url != nil && tab.internalPage == nil
         menu.addItem(reload)

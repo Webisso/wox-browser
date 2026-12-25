@@ -86,7 +86,7 @@ import Testing
     @Test func contextMenu() async throws {
         let (b, t) = browser(3)
         func run(_ title: String, _ tab: Tab, sub: Bool = false) {
-            let menu = TabMenu.make(for: tab, in: b)
+            let menu = TabMenu.make(for: tab, in: b, ProfileManager(root: FileManager.default.temporaryDirectory.appending(path: "wox-\(UUID().uuidString)")))
             let list = sub ? menu.items.compactMap(\.submenu).first!.items : menu.items
             let item = list.first { $0.title == title }!
             _ = item.target?.perform(item.action)

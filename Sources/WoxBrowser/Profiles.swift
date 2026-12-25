@@ -25,13 +25,21 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         var open: [Profile.ID]
         /// Silinmiş ama deposu henüz kaldırılamamış profiller.
         var toRemove: [Profile.ID]?
+        /// Profillerin ikinci, üçüncü… pencereleri.
+        var extras: [Extra]?
     }
+
+    private struct Extra: Codable { let id: UUID, profile: Profile.ID }
 
     private(set) var profiles: [Profile] = []
     /// Geçici pencereler; hiçbir yere kaydedilmez.
     private var temporary: [Profile] = []
-    private(set) var currentID: Profile.ID?
-    private var browsers: [Profile.ID: Browser] = [:]
+    /// Bir profilin ilk penceresinin kimliği profilinkidir; sekme ayırarak açılanlar `extras`'ta durur.
+    private var currentWindow: UUID?
+    private var browsers: [UUID: Browser] = [:]
+    @ObservationIgnored private var extras: [Extra] = []
+    /// Öndeki pencerenin profili.
+    var currentID: Profile.ID? { currentWindow.map(owner) }
     let settings: AppSettings
     @ObservationIgnored let blocker: ContentBlocker
     @ObservationIgnored private var lastLook: PageLook?
@@ -42,7 +50,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
 
     @ObservationIgnored private var openIDs: [Profile.ID] = []
     @ObservationIgnored private(set) var toRemove: [Profile.ID] = []
-    @ObservationIgnored private var windows: [Profile.ID: NSWindow] = [:]
+    @ObservationIgnored private var windows: [UUID: NSWindow] = [:]
     @ObservationIgnored private let root: URL
     @ObservationIgnored private let file: JSONFile<Saved>
     @ObservationIgnored private var settingsWindow: NSWindow?
@@ -61,6 +69,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             profiles = saved.profiles
             toRemove = saved.toRemove ?? []
             openIDs = saved.open.filter { id in saved.profiles.contains { $0.id == id } }
+            extras = (saved.extras ?? []).filter { openIDs.contains($0.profile) }
         } else {
             profiles = recoverProfiles()
             save()
@@ -86,14 +95,15 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     private func folder(_ id: Profile.ID) -> URL { root.appending(path: "profiller/\(id.uuidString)") }
 
     private func save() {
-        do { try file.save(Saved(profiles: profiles, open: openIDs, toRemove: toRemove)) } catch { NSLog("Profiller kaydedilemedi: \(error)") }
+        let kept = extras.filter { !isTemporary($0.profile) }
+        do { try file.save(Saved(profiles: profiles, open: openIDs, toRemove: toRemove, extras: kept.isEmpty ? nil : kept)) } catch { NSLog("Profiller kaydedilemedi: \(error)") }
     }
 
     func profile(_ id: Profile.ID) -> Profile? { (profiles + temporary).first { $0.id == id } }
 
     // MARK: Tarayıcı durumu
 
-    var current: Browser? { currentID.flatMap { browsers[$0] } }
+    var current: Browser? { currentWindow.flatMap { browsers[$0] } }
 
     private static func dataStore(_ id: Profile.ID) -> WKWebsiteDataStore {
         id == Profile.firstID ? .default() : WKWebsiteDataStore(forIdentifier: id)
@@ -102,7 +112,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     /// Çerez kopyalanabilecek öbür profiller; penceresi kapalı olanlar da dahil.
     func cookieTargets(excluding browser: Browser) -> [(profile: Profile, store: WKWebsiteDataStore)] {
         (profiles + temporary).compactMap { p in
-            if let open = browsers[p.id] { return open === browser ? nil : (p, open.configuration.websiteDataStore) }
+            if let open = browsers[p.id] { return open.configuration === browser.configuration ? nil : (p, open.configuration.websiteDataStore) }
             return isTemporary(p.id) ? nil : (p, Self.dataStore(p.id))
         }
     }
@@ -126,7 +136,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             settings: settings,
             history: HistoryStore(file: dir.appending(path: "gecmis.sqlite")),
             downloads: DownloadStore(file: JSONFile(url: dir.appending(path: "indirmeler.json")), settings: settings),
-            zoomFile: JSONFile(url: dir.appending(path: "yakinlastirma.json")),
+            zooms: ZoomStore(file: JSONFile(url: dir.appending(path: "yakinlastirma.json"))),
             start: StartStore(file: JSONFile(url: dir.appending(path: "yeni-sekme.json")),
                               favorites: BookmarkStore(file: JSONFile(url: dir.appending(path: "favoriler.json")))),
             chats: ChatStore(folder: dir.appending(path: "sohbetler"), account: claude, profile: id, settings: settings),
@@ -137,9 +147,9 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         return b
     }
 
-    /// Penceresi açık olan profiller.
+    /// Açık pencereler ve profilleri.
     var openBrowsers: [(profile: Profile, browser: Browser)] {
-        (profiles + temporary).compactMap { p in browsers[p.id].map { (p, $0) } }
+        (profiles + temporary).flatMap { p in windowIDs(of: p.id).compactMap { browsers[$0] }.map { (p, $0) } }
     }
 
     private struct PageLook {
@@ -191,10 +201,14 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         guard profiles.count > 1, profiles.contains(where: { $0.id == id }) else { return }
         profiles.removeAll { $0.id == id }
         openIDs.removeAll { $0 == id }
-        if windows.isEmpty == false, windows.count == 1, windows[id] != nil { openWindow(profiles[0].id) }
-        browsers[id]?.shutDown(saving: false)
-        browsers[id] = nil
-        windows[id]?.close()
+        if !windows.isEmpty, windows.keys.allSatisfy({ owner($0) == id }) { openWindow(profiles[0].id) }
+        closeLibrary(of: id)
+        for w in windowIDs(of: id) {
+            browsers.removeValue(forKey: w)?.shutDown(saving: false)
+            windows.removeValue(forKey: w)?.close()
+            if currentWindow == w { currentWindow = windows.keys.first }
+        }
+        extras.removeAll { $0.profile == id }
         save()
         let dir = folder(id)
         if FileManager.default.fileExists(atPath: dir.path) {
@@ -226,14 +240,60 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     /// Son kapanışta açık olan profilleri geri açar.
     func openInitialWindows() {
         let ids = openIDs.isEmpty ? [profiles[0].id] : openIDs
+        let old = extras.filter { ids.contains($0.profile) }
         ids.forEach(openWindow)
+        for e in old where windows[e.id] == nil {
+            let file = sessionFile(e)
+            if settings.values.launch == .restore, file?.load() != nil {
+                let b = browser(for: e.profile).sibling(sessionFile: file)
+                browsers[e.id] = b
+                show(makeWindow(e.id, profile: e.profile, browser: b), as: e.id)
+            } else { forget(e) }
+        }
+        save()
+    }
+
+    private func owner(_ window: UUID) -> Profile.ID { extras.first { $0.id == window }?.profile ?? window }
+
+    /// Profilin pencereleri; ilki ana penceresi.
+    private func windowIDs(of profile: Profile.ID) -> [UUID] {
+        [profile] + extras.filter { $0.profile == profile }.map(\.id)
+    }
+
+    private func sessionFile(_ e: Extra) -> JSONFile<Session>? {
+        isTemporary(e.profile) ? nil : JSONFile(url: folder(e.profile).appending(path: "pencereler/\(e.id.uuidString).json"))
+    }
+
+    private func forget(_ e: Extra) {
+        if let file = sessionFile(e) { try? FileManager.default.removeItem(at: file.url) }
+        extras.removeAll { $0.id == e.id }
+    }
+
+    func show(_ browser: Browser) {
+        guard let id = browsers.first(where: { $0.value === browser })?.key, let w = windows[id] else { return }
+        currentWindow = id
+        w.makeKeyAndOrderFront(nil)
     }
 
     func openWindow(_ id: Profile.ID) {
         guard profile(id) != nil else { return }
         if let w = windows[id] { return w.makeKeyAndOrderFront(nil) }
 
-        let browser = browser(for: id)
+        let w = makeWindow(id, profile: id, browser: browser(for: id))
+        if !isTemporary(id) { w.setFrameAutosaveName("profil-\(id.uuidString)") }
+        if !isTemporary(id), !openIDs.contains(id) { openIDs.append(id) }
+        show(w, as: id)
+        save()
+    }
+
+    private func show(_ w: NSWindow, as id: UUID) {
+        windows[id] = w
+        currentWindow = id
+        w.makeKeyAndOrderFront(nil)
+        browsers[id]?.startSleepTimer()
+    }
+
+    private func makeWindow(_ id: UUID, profile: Profile.ID, browser: Browser) -> NSWindow {
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
@@ -245,20 +305,76 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         w.collectionBehavior.insert(.fullScreenPrimary)
         w.contentMinSize = NSSize(width: 520, height: 360)
         w.delegate = self
-        let host = NSHostingView(rootView: ContentView(profileID: id, onTitle: { [weak w] in w?.title = $0 })
+        let host = NSHostingView(rootView: ContentView(profileID: profile, onTitle: { [weak w] in w?.title = $0 })
             .environment(browser).environment(self))
         host.sizingOptions = []
         w.contentView = host
         w.center()
         if let other = windows.values.first { w.setFrameTopLeftPoint(NSPoint(x: other.frame.minX + 30, y: other.frame.maxY - 30)) }
-        if !isTemporary(id) { w.setFrameAutosaveName("profil-\(id.uuidString)") }
+        return w
+    }
 
-        windows[id] = w
-        if !isTemporary(id), !openIDs.contains(id) { openIDs.append(id) }
+    // MARK: Sekmeyi pencereler arasında taşıma
+
+    /// Sekmeyi sayfasını yeniden yüklemeden kendi penceresine alır.
+    @discardableResult
+    func detach(_ tab: Tab, from browser: Browser) -> NSWindow? {
+        guard browser.tabs.count > 1, let from = browsers.first(where: { $0.value === browser })?.key, let source = windows[from] else { return nil }
+        let e = Extra(id: UUID(), profile: owner(from))
+        extras.append(e)
+        browser.release(tab)
+        let b = browser.sibling(sessionFile: sessionFile(e), adopting: tab)
+        browsers[e.id] = b
+        let w = makeWindow(e.id, profile: e.profile, browser: b)
+        if !source.styleMask.contains(.fullScreen) {
+            w.setFrame(source.frame.offsetBy(dx: 30, dy: -30), display: false)
+        }
+        show(w, as: e.id)
+        b.saveSession()
         save()
-        currentID = id
-        w.makeKeyAndOrderFront(nil)
-        browser.startSleepTimer()
+        return w
+    }
+
+    /// Şeritten dışarı çekilen sekme: penceresi fareyi izler, bırakılınca olduğu yerde kalır ya da
+    /// üstüne bırakıldığı şeride katılır. `grab`: farenin sekmenin solundan uzaklığı.
+    func tearOff(_ tab: Tab, from browser: Browser, grab: CGFloat) -> Bool {
+        guard let from = browsers.first(where: { $0.value === browser })?.key, let source = windows[from] else { return false }
+        let moving: NSWindow, offset: NSPoint
+        if browser.tabs.count == 1 {
+            guard !source.styleMask.contains(.fullScreen) else { return false }
+            moving = source
+            offset = NSPoint(x: TabStrip.trafficLights + grab, y: source.frame.height - TabStrip.height / 2)
+        } else {
+            guard let w = detach(tab, from: browser) else { return false }
+            moving = w
+            offset = NSPoint(x: TabStrip.trafficLights + grab, y: w.frame.height - TabStrip.height / 2)
+        }
+        func follow() {
+            let p = NSEvent.mouseLocation
+            moving.setFrameOrigin(NSPoint(x: p.x - offset.x, y: p.y - offset.y))
+        }
+        follow()
+        while let e = NSApp.nextEvent(matching: [.leftMouseDragged, .leftMouseUp], until: .distantFuture, inMode: .eventTracking, dequeue: true) {
+            follow()
+            if e.type == .leftMouseUp { break }
+        }
+        moving.makeKeyAndOrderFront(nil)
+        dropped(moving, at: NSEvent.mouseLocation)
+        return true
+    }
+
+    /// Tek sekmeli pencere, aynı profilin başka bir penceresinin sekme şeridine bırakıldıysa ona katılır.
+    func dropped(_ window: NSWindow, at p: NSPoint, onto number: Int? = nil) {
+        guard let from = id(of: window), let source = browsers[from], source.tabs.count == 1, let tab = source.tabs.first else { return }
+        let below = number ?? NSWindow.windowNumber(at: p, belowWindowWithWindowNumber: window.windowNumber)
+        guard let (to, target) = windows.first(where: { $0.value.windowNumber == below }), owner(to) == owner(from), let b = browsers[to],
+              p.y > target.frame.maxY - TabStrip.height else { return }
+        let width = min(220, (target.frame.width - TabStrip.trafficLights - 68) / CGFloat(b.tabs.count))
+        source.release(tab)
+        b.take(tab, at: Int(((p.x - target.frame.minX - TabStrip.trafficLights) / width).rounded()))
+        target.makeKeyAndOrderFront(nil)
+        // Fare olayı hâlâ bu pencerede işleniyor olabilir.
+        DispatchQueue.main.async { window.close() }
     }
 
     /// Yeni bir kullanıcı gibi başlayan pencere; her biri diğerlerinden de ayrıdır.
@@ -272,20 +388,22 @@ final class ProfileManager: NSObject, NSWindowDelegate {
 
     private func isTemporary(_ id: Profile.ID) -> Bool { temporary.contains { $0.id == id } }
 
-    private func id(of window: Any?) -> Profile.ID? {
+    private func id(of window: Any?) -> UUID? {
         windows.first { $0.value === window as? NSWindow }?.key
     }
 
     func isBrowserWindow(_ window: NSWindow) -> Bool { id(of: window) != nil }
 
-    func closeCurrentWindow() { currentID.flatMap { windows[$0] }?.performClose(nil) }
+    func closeCurrentWindow() { currentWindow.flatMap { windows[$0] }?.performClose(nil) }
 
     func windowDidBecomeKey(_ n: Notification) {
-        if let id = id(of: n.object) { currentID = id }
+        guard let id = id(of: n.object) else { return }
+        currentWindow = id
+        browsers[id]?.showErrorsHere()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard let id = id(of: sender), let browser = browsers[id] else { return true }
+        guard let id = id(of: sender), let browser = browsers[id], windowIDs(of: owner(id)).count == 1 else { return true }
         return Self.confirmStopping(browser.downloads.running.count)
     }
 
@@ -300,19 +418,52 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         return a.runModal() == .alertSecondButtonReturn
     }
 
-    var runningDownloads: Int { browsers.values.reduce(0) { $0 + $1.downloads.running.count } }
+    var runningDownloads: Int { browsers.reduce(0) { sum, b in sum + (owner(b.key) == b.key ? b.value.downloads.running.count : 0) } }
 
     func windowWillClose(_ n: Notification) {
         guard let id = id(of: n.object) else { return }
+        let profile = owner(id), others = extras.filter { $0.profile == profile && $0.id != id }
+        if id != profile || !others.isEmpty { return closed(id, of: profile, others: others) }
         windows[id] = nil
         // Son pencere kapanınca uygulama da kapanır; o profil açılışta geri gelsin.
         if windows.keys.contains(where: { !isTemporary($0) }) { openIDs.removeAll { $0 == id } }
         save()
-        if let library = libraryWindow, libraryID == id { library.contentView = nil; library.close() }
+        closeLibrary(of: id)
         browsers[id]?.shutDown(saving: true)
         browsers[id] = nil
         temporary.removeAll { $0.id == id }
-        if currentID == id { currentID = windows.keys.first }
+        if currentWindow == id { currentWindow = windows.keys.first }
+    }
+
+    private func closeLibrary(of profile: Profile.ID) {
+        if let library = libraryWindow, libraryID == profile { library.contentView = nil; library.close() }
+    }
+
+    /// Profilin başka penceresi varken biri kapandı: sekmeleri gider, öbürleri kalır.
+    private func closed(_ id: UUID, of profile: Profile.ID, others: [Extra]) {
+        let old = windows.removeValue(forKey: id)
+        browsers.removeValue(forKey: id)?.shutDown(saving: false, isLast: false)
+        if let e = extras.first(where: { $0.id == id }) {
+            forget(e)
+        } else if let e = others.first(where: { $0.id == currentWindow }) ?? others.first {
+            // Ana pencere kapandı: kalanlardan biri onun yerine geçer.
+            let w = windows.removeValue(forKey: e.id), b = browsers.removeValue(forKey: e.id)
+            forget(e)
+            windows[id] = w
+            browsers[id] = b
+            if !isTemporary(profile) {
+                b?.moveSession(to: JSONFile(url: folder(profile).appending(path: "oturum.json")))
+                old?.setFrameAutosaveName("")
+                if let w {
+                    let frame = w.frame
+                    w.setFrameAutosaveName("profil-\(profile.uuidString)")
+                    w.setFrame(frame, display: true)
+                }
+            }
+            if currentWindow == e.id { currentWindow = id }
+        }
+        if currentWindow.map({ windows[$0] == nil }) ?? true { currentWindow = profile }
+        save()
     }
 
     // MARK: Ayarlar penceresi
@@ -329,7 +480,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
 
     /// Öndeki profilin çerezleri ve site verileri.
     func showLibrary(_ page: LibraryPage) {
-        guard let id = currentID, let browser = browsers[id] else { return }
+        guard let id = currentID, let browser = current else { return }
         let w = libraryWindow ?? Self.panelWindow("Site Verisi", width: 900, height: 600)
         libraryWindow = w
         libraryID = id
@@ -340,7 +491,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
 
     /// Yeni sürüm varsa öndeki pencerede sorar.
     func askForUpdateAtLaunch() async {
-        guard await updater.checkAtLaunch(), let window = currentID.flatMap({ windows[$0] }) ?? windows.values.first, window.attachedSheet == nil else { return }
+        guard await updater.checkAtLaunch(), let window = currentWindow.flatMap({ windows[$0] }) ?? windows.values.first, window.attachedSheet == nil else { return }
         let sheet = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
         sheet.isReleasedWhenClosed = false
         sheet.contentView = NSHostingView(rootView: UpdatePrompt(updater: updater) { [weak window, weak sheet] in

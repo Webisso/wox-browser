@@ -158,7 +158,7 @@ enum PaletteItems {
                 PaletteItem(id: "sekme-\(tab.id)", title: tab.displayTitle,
                             subtitle: [profile?.name, b.group(tab.groupID)?.displayName, tab.url?.host(percentEncoded: false)].compactMap(\.self).joined(separator: " · "),
                             icon: tab.isSleeping ? .sleeping : .site(tab.url)) {
-                    if let profile { manager.openWindow(profile.id) }
+                    if profile != nil { manager.show(b) }
                     b.select(tab)
                 }
             }

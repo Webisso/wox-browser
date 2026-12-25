@@ -3,9 +3,10 @@ import SwiftUI
 /// Pencerenin en üstündeki sekme şeridi. Sekmeler sürüklenerek sıralanır.
 struct TabStrip: View {
     static let height: CGFloat = 38
-    private static let trafficLights: CGFloat = 78
+    static let trafficLights: CGFloat = 78
 
     @Environment(Browser.self) private var browser
+    @Environment(ProfileManager.self) private var manager
     @State private var drag: Drag?
 
     /// `id` bir sekme ya da bütünüyle taşınan bir gruptur.
@@ -99,8 +100,12 @@ struct TabStrip: View {
                         if let g = tab.groupID, drag?.id != tab.id, browser.tabs(in: g).count == 1 { dragged(g, by: dx, layout) } else { dragged(tab.id, by: dx, layout) }
                     },
                     onRelease: released,
+                    onTearOff: { grab in
+                        drag = nil
+                        return manager.tearOff(tab, from: browser, grab: grab)
+                    },
                     onClose: { browser.close(tab) },
-                    menu: { TabMenu.make(for: tab, in: browser) }
+                    menu: { TabMenu.make(for: tab, in: browser, manager) }
                 )
             }
         }
@@ -141,6 +146,7 @@ private struct TabItem: View {
     let onPress: () -> Void
     let onDrag: (CGFloat) -> Void
     let onRelease: () -> Void
+    let onTearOff: (CGFloat) -> Bool
     let onClose: () -> Void
     let menu: () -> NSMenu
     @State private var hovering = false
@@ -168,7 +174,7 @@ private struct TabItem: View {
             .padding(.leading, 10)
             .padding(.trailing, showsClose ? 24 : 8)
 
-            TabMouseArea(onPress: onPress, onDrag: onDrag, onRelease: onRelease, onMiddleClick: onClose, onRightClick: menu)
+            TabMouseArea(onPress: onPress, onDrag: onDrag, onRelease: onRelease, onMiddleClick: onClose, onRightClick: menu, onTearOff: onTearOff)
 
             if showsClose {
                 Button(action: onClose) {
@@ -206,6 +212,11 @@ struct TabMouseArea: NSViewRepresentable {
     var onClick: () -> Void = {}
     /// Dönen menü imlecin yanında açılır.
     var onRightClick: () -> NSMenu? = { nil }
+    /// Şeritten dışarı çekilince; `true` dönerse sürüklemeyi devralmıştır. Verilen sayı farenin sekmenin solundan uzaklığıdır.
+    var onTearOff: ((CGFloat) -> Bool)?
+
+    /// Fare şeritten bu kadar uzaklaşınca sekme ayrılır; elin hafif kayması yetmesin.
+    static let tearDistance: CGFloat = 30
 
     func makeNSView(context: Context) -> Area { Area() }
     func updateNSView(_ v: Area, context: Context) { v.actions = self }
@@ -215,6 +226,7 @@ struct TabMouseArea: NSViewRepresentable {
         private var startX: CGFloat? { didSet { updateMovability() } }
         private var isHovered = false { didSet { updateMovability() } }
         private var dragging = false
+        private var grab: CGFloat = 0
 
         /// Şerit başlık çubuğunun yerinde olduğu için macOS, sekme sürüklenirken pencereyi de taşımaya
         /// başlayabiliyor; `mouseDownCanMoveWindow` buna yetmiyor. Fare sekmenin üstündeyken ya da
@@ -259,6 +271,7 @@ struct TabMouseArea: NSViewRepresentable {
         override func mouseDown(with event: NSEvent) {
             if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
             startX = event.locationInWindow.x
+            grab = convert(event.locationInWindow, from: nil).x
             dragging = false
             actions?.onPress()
         }
@@ -266,9 +279,23 @@ struct TabMouseArea: NSViewRepresentable {
         override func mouseDragged(with event: NSEvent) {
             guard let startX else { return }
             let dx = event.locationInWindow.x - startX
-            if !dragging, abs(dx) < 5 { return }
+            if !dragging, abs(dx) < 5, !isOutside(event) { return }
             dragging = true
+            if isOutside(event), let tearOff = actions?.onTearOff {
+                let grab = grab
+                self.startX = nil
+                dragging = false
+                if tearOff(grab) { return }
+                self.startX = startX
+                dragging = true
+            }
             actions?.onDrag(dx)
+        }
+
+        private func isOutside(_ event: NSEvent) -> Bool {
+            guard let window else { return false }
+            let p = event.locationInWindow, d = TabMouseArea.tearDistance, own = convert(bounds, to: nil)
+            return p.y < own.minY - d || p.y > own.maxY + d || p.x < -d || p.x > window.frame.width + d
         }
 
         override func mouseUp(with event: NSEvent) {

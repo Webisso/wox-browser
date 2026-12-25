@@ -25,13 +25,13 @@ import Testing
     @Test func zoomIsPerSiteAndPersists() async throws {
         let dir = try Site([:])
         let file = JSONFile<[String: Double]>(url: dir["z.json"])
-        let b = Browser(zoomFile: file)
+        let b = Browser(zooms: ZoomStore(file: file))
         let one = URL(string: "http://127.0.0.1:59998/a")!, two = URL(string: "http://localhost:59998/")!
         b.active.load(one); b.zoom(1); b.zoom(1)
         #expect(b.active.webView?.pageZoom == 1.25)
         #expect(b.newTab(url: one).webView?.pageZoom == 1.25)
         #expect(b.newTab(url: two).webView?.pageZoom == 1)
-        #expect(Browser(zoomFile: file).zoom(for: one) == 1.25)
+        #expect(Browser(zooms: ZoomStore(file: file)).zoom(for: one) == 1.25)
         b.select(b.tabs[0]); b.zoom(0)
         #expect(file.load() == [:])
         for _ in 0..<30 { b.zoom(-1) }
