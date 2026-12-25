@@ -18,6 +18,10 @@ struct StartDesign: Codable, Equatable {
     var showsFavorites = true
     var showsBookmarks = true
     var cardSize = CardSize.medium
+    var showsWidgets = true
+    /// Açık widget'lar, sayfadaki sırasıyla. İlk açılışta internet gerektirmeyen ikisi gelir.
+    var widgets: [WidgetKind] = [.clockDigital, .calendarDay]
+    var widgetOptions = WidgetOptions()
 
     init() {}
 
@@ -31,6 +35,10 @@ struct StartDesign: Codable, Equatable {
         showsFavorites = read(.showsFavorites, showsFavorites)
         showsBookmarks = read(.showsBookmarks, showsBookmarks)
         cardSize = read(.cardSize, cardSize)
+        showsWidgets = read(.showsWidgets, showsWidgets)
+        // Tanınmayan bir widget öbürlerini götürmesin.
+        if let raw = try? c.decodeIfPresent([String].self, forKey: .widgets) { widgets = raw.compactMap(WidgetKind.init) }
+        widgetOptions = read(.widgetOptions, widgetOptions)
     }
 
     static let palette = ["#101014", "#1E293B", "#1E3A5F", "#14463C", "#4A2545", "#5B2B1F", "#F5F1E8", "#DCE8F2", "#E3EDDD", "#F4DDDD"]
@@ -63,6 +71,7 @@ struct StartToggles: View {
     var body: some View {
         Toggle("Başlık", isOn: $start.design.showsTitle)
         Toggle("Arama kutusu", isOn: $start.design.showsSearch)
+        Toggle("Widget'lar", isOn: $start.design.showsWidgets)
         Toggle("Favori kartları", isOn: $start.design.showsFavorites)
         Toggle("Yer işareti kartları", isOn: $start.design.showsBookmarks)
         Toggle("Çalışan yerel sunucular", isOn: $settings.values.showsLocalServers)
@@ -73,6 +82,7 @@ struct StartToggles: View {
 struct StartDesigner: View {
     @Bindable var start: StartStore
     let settings: AppSettings
+    let openWidgets: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -91,6 +101,7 @@ struct StartDesigner: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Göster").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                 StartToggles(start: start, settings: settings)
+                Button("Widget'ları Seç ve Ayarla…", action: openWidgets)
             }
             Divider()
             VStack(alignment: .leading, spacing: 10) {

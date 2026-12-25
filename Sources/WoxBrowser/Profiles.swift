@@ -55,6 +55,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     let localServers = LocalServers()
     let updater: Updater
     let claude: ClaudeAccount
+    let widgets: WidgetData
 
     @ObservationIgnored private var openIDs: [Profile.ID] = []
     @ObservationIgnored private(set) var toRemove: [Profile.ID] = []
@@ -71,6 +72,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         blocker = ContentBlocker(settings: settings)
         updater = Updater(settings: settings)
         claude = ClaudeAccount(vault: vault ?? KeychainVault(root: root))
+        widgets = WidgetData(file: root.appending(path: "widgetlar.json"))
         file = JSONFile(url: root.appending(path: "profiller.json"))
         super.init()
         if let saved = file.load(), !saved.profiles.isEmpty {

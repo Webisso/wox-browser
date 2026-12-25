@@ -26,6 +26,7 @@ struct StartPage: View {
                         }
                     }
                 }
+                if design.showsWidgets, !design.widgets.isEmpty, !browser.isTemporary { WidgetBoard(start: start) }
                 if design.showsSearch { search }
                 if browser.settings.values.showsLocalServers { localServers }
                 if design.showsFavorites, !browser.isTemporary {
@@ -71,7 +72,11 @@ struct StartPage: View {
                 .help("Yeni sekmeyi düzenle").accessibilityLabel("Yeni sekmeyi düzenle")
                 .popover(isPresented: $isDesigning, arrowEdge: .top) {
                     // Kutunun yazıları sayfanın değil sistemin temasına uyar.
-                    StartDesigner(start: start, settings: browser.settings).environment(\.colorScheme, systemScheme)
+                    StartDesigner(start: start, settings: browser.settings) {
+                        isDesigning = false
+                        manager.showSettings(.widgets)
+                    }
+                    .environment(\.colorScheme, systemScheme)
                 }
                 .padding(22)
             }

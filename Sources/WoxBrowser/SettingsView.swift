@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general = "Genel", appearance = "Görünüm", tabs = "Sekmeler", bookmarks = "Yer İşaretleri", profiles = "Profiller",
+    case general = "Genel", appearance = "Görünüm", widgets = "Widget'lar", tabs = "Sekmeler", bookmarks = "Yer İşaretleri", profiles = "Profiller",
          claude = "Claude", developer = "Geliştirici"
     var id: Self { self }
 
@@ -9,6 +9,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape"
         case .appearance: "paintbrush"
+        case .widgets: "square.grid.2x2"
         case .tabs: "square.on.square"
         case .bookmarks: "star"
         case .profiles: "person.2"
@@ -34,6 +35,7 @@ struct SettingsView: View {
                 switch page {
                 case .general: GeneralSettings(settings: settings)
                 case .appearance: AppearanceSettings(settings: settings)
+                case .widgets: WidgetSettings()
                 case .tabs: TabSettings(settings: settings)
                 case .bookmarks: BookmarkSettings()
                 case .profiles: ProfileSettings()
