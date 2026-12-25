@@ -308,7 +308,7 @@ final class Browser {
 
     private func installPageScripts() {
         PageWatch.setScripts(on: configuration.userContentController,
-                             extra: [DarkPages.userScript(settings.values), CopyUnlock.userScript(settings.values)].compactMap(\.self))
+                             extra: [DarkPages.userScript(settings.values), CopyUnlock.userScript(settings.values), Passkeys.userScript].compactMap(\.self))
     }
 
     // MARK: Sayfada bul
