@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Tarayıcının kendi sayfaları; web sayfası gibi sekmede açılır.
 enum InternalPage: String, CaseIterable {
-    case history = "gecmis", downloads = "indirilenler", lookup = "sorgu", chat = "sohbet"
+    case history = "gecmis", downloads = "indirilenler", lookup = "sorgu", chat = "sohbet", bookmarks = "yer-isaretleri"
 
     static let scheme = "wox"
 
@@ -39,6 +39,7 @@ enum InternalPage: String, CaseIterable {
         case .downloads: "İndirilenler"
         case .lookup: "Alan Adı Sorgula"
         case .chat: "Claude Sohbeti"
+        case .bookmarks: "Yer İşaretleri"
         }
     }
 
@@ -48,6 +49,7 @@ enum InternalPage: String, CaseIterable {
         case .downloads: "arrow.down.circle"
         case .lookup: "network"
         case .chat: "sparkles"
+        case .bookmarks: "star"
         }
     }
 }
@@ -84,6 +86,7 @@ struct InternalPageView: View {
             case .history: HistoryPage()
             case .downloads: DownloadsPage()
             case .lookup: LookupPage(tab: tab, domain: InternalPage.domain(tab.url))
+            case .bookmarks: BookmarksPage()
             case .chat: EmptyView()
             }
         }
@@ -112,11 +115,12 @@ struct MainMenuItems: View {
             Button("Sayfayı Adını Seçerek Ekle…") { BookmarkEditor.addPage(of: browser) }.disabled(tab.url == nil || tab.internalPage != nil)
             Button("Yeni Klasör…") { BookmarkEditor.newFolder(in: browser.bookmarks) }
             Button("İçe Aktar…") { BookmarkImporter.run(into: browser) }
+            Button("Dışa Aktar…") { BookmarkImporter.export(from: browser) }.disabled(browser.bookmarks.items.isEmpty)
             Divider()
             BarPlaceMenu(settings: manager.settings)
             BarStylePicker(settings: manager.settings)
             Divider()
-            Button("Yer İşaretlerini Yönet…") { manager.showSettings(.bookmarks) }
+            Button("Yer İşaretlerini Yönet…") { browser.show(.bookmarks) }
         }
         .disabled(browser.isTemporary)
         Button("Çerezler ve Site Verisi", systemImage: "circle.grid.2x2") { manager.showLibrary(.cookies) }

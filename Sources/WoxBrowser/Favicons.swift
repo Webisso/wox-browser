@@ -30,13 +30,23 @@ final class FaviconStore {
             guard let (data, response) = try? await session.data(from: url), data.count < 2_000_000,
                   (response as? HTTPURLResponse)?.statusCode ?? 200 == 200,
                   let png = Self.thumbnail(data) else { continue }
-            images[host] = NSImage(data: png)
-            if let folder {
-                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try? png.write(to: folder.appending(path: host + ".png"), options: .atomic)
-            }
+            keep(png, for: host)
             return
         }
+    }
+
+    /// İçe aktarılan ikonlar; site ziyaret edilince yenisi gelir.
+    func add(_ icons: [String: Data]) {
+        for (host, data) in icons where images[host] == nil {
+            if let png = Self.thumbnail(data) { keep(png, for: host) }
+        }
+    }
+
+    private func keep(_ png: Data, for host: String) {
+        images[host] = NSImage(data: png)
+        guard let folder, !host.contains("/") else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? png.write(to: folder.appending(path: host + ".png"), options: .atomic)
     }
 
     /// 64×64 piksel PNG'ye küçültür.

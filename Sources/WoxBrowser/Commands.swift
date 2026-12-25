@@ -24,6 +24,8 @@ struct BrowserCommands: Commands {
         CommandGroup(replacing: .importExport) {
             Button("Yer İşaretlerini İçe Aktar…") { if let browser { BookmarkImporter.run(into: browser) } }
                 .disabled(browser?.isTemporary == true)
+            Button("Yer İşaretlerini Dışa Aktar…") { if let browser { BookmarkImporter.export(from: browser) } }
+                .disabled(browser?.isTemporary != false || browser?.bookmarks.items.isEmpty == true)
         }
         CommandGroup(replacing: .saveItem) {
             Button("Sekmeyi Kapat") { closeTab() }.keyboardShortcut("w")
@@ -33,6 +35,8 @@ struct BrowserCommands: Commands {
                 .keyboardShortcut("d").disabled(tab?.url == nil || browser?.isTemporary == true)
             Button("Sayfayı Adını Seçerek Ekle…") { if let browser { BookmarkEditor.addPage(of: browser) } }
                 .disabled(tab?.url == nil || tab?.internalPage != nil || browser?.isTemporary == true)
+            Button("Yer İşareti Yöneticisi") { browser?.show(.bookmarks) }
+                .keyboardShortcut("b", modifiers: [.command, .option]).disabled(browser == nil || browser?.isTemporary == true)
             Button("Yeni Klasör…") { if let browser { BookmarkEditor.newFolder(in: browser.bookmarks) } }
                 .disabled(browser == nil || browser?.isTemporary == true)
             Divider()

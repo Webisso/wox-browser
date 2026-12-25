@@ -7,6 +7,8 @@ enum BookmarkHTML {
         var items: [Bookmark] = []
         /// http/https/file olmayan (ör. javascript:) atlanan kayıtlar.
         var skipped = 0
+        /// Chrome'un dosyaya koyduğu site ikonları (PNG).
+        var icons: [String: Data] = [:]
         var linkCount: Int { items.reduce(0) { $0 + $1.linkCount } }
     }
 
@@ -57,6 +59,10 @@ enum BookmarkHTML {
                 let title = text(until: "</a", in: &rest)
                 if let url = URL(string: href), ["http", "https", "file"].contains(url.scheme?.lowercased()) {
                     stack[stack.count - 1].children.append(.link(title.isEmpty ? url.host() ?? href : title, url))
+                    if let host = url.host(), result.icons[host] == nil, let icon = attribute("icon", in: tag), icon.hasPrefix("data:image/"),
+                       let comma = icon.firstIndex(of: ","), let data = Data(base64Encoded: String(icon[icon.index(after: comma)...])) {
+                        result.icons[host] = data
+                    }
                 } else {
                     result.skipped += 1
                 }
@@ -67,6 +73,33 @@ enum BookmarkHTML {
         while stack.count > 1 { close() }
         result.items = stack[0].children
         return result
+    }
+
+    /// Safari, Chrome ve öbür tarayıcıların okuyabildiği dosya.
+    static func write(_ items: [Bookmark]) -> String {
+        func safe(_ s: String) -> String {
+            s.replacing("&", with: "&amp;").replacing("<", with: "&lt;").replacing(">", with: "&gt;").replacing("\"", with: "&quot;")
+        }
+        func list(_ items: [Bookmark], _ indent: String) -> String {
+            items.map { b in
+                if let children = b.children {
+                    return "\(indent)<DT><H3>\(safe(b.displayName))</H3>\n\(indent)<DL><p>\n\(list(children, indent + "    "))\(indent)</DL><p>\n"
+                }
+                return b.url.map { "\(indent)<DT><A HREF=\"\(safe($0.absoluteString))\">\(safe(b.displayName))</A>\n" } ?? ""
+            }.joined()
+        }
+        return """
+            <!DOCTYPE NETSCAPE-Bookmark-file-1>
+            <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
+            <TITLE>Bookmarks</TITLE>
+            <H1>Bookmarks</H1>
+            <DL><p>
+                <DT><H3 PERSONAL_TOOLBAR_FOLDER="true">Yer İşaretleri Çubuğu</H3>
+                <DL><p>
+            \(list(items, "        "))    </DL><p>
+            </DL><p>
+
+            """
     }
 
     private static let barNames: Set = [
@@ -129,14 +162,15 @@ enum BookmarkHTML {
     }
 }
 
-/// Dosya seçtirip içe aktarır.
+/// Dosya seçtirip içe ve dışa aktarır.
 enum BookmarkImporter {
     static func run(into browser: Browser) {
         let panel = NSOpenPanel()
         panel.title = "Yer İşaretlerini İçe Aktar"
-        panel.message = "Safari'den dışa aktarılan HTML dosyasını seç."
+        panel.message = "Chrome, Safari ya da başka bir tarayıcıdan dışa aktardığın HTML dosyasını seç."
         panel.prompt = "İçe Aktar"
         panel.allowedContentTypes = [.html]
+        panel.directoryURL = .documentsDirectory
         guard panel.runModal() == .OK, let file = panel.url else { return }
 
         guard let data = try? Data(contentsOf: file) else {
@@ -148,26 +182,46 @@ enum BookmarkImporter {
             browser.message = "Bu dosyada yer işareti bulunamadı."
             return
         }
-
-        if browser.bookmarks.items.isEmpty {
-            browser.bookmarks.replaceAll(with: result.items)
-        } else {
+        var replacing = false
+        if !browser.bookmarks.items.isEmpty {
             let a = NSAlert()
             a.messageText = "\(result.linkCount) yer işareti bulundu"
-            a.informativeText = "Çubuktakilerin yanına eklensin mi, yoksa onların yerine mi geçsin? Değiştirirsen şu anki yer işaretlerin silinir."
+            a.informativeText = "Eldekilerin yanına eklensin mi, yoksa onların yerine mi geçsin? Eklersen zaten kayıtlı adresler atlanır. Değiştirirsen şu anki yer işaretlerin silinir."
             a.addButton(withTitle: "Ekle")
             a.addButton(withTitle: "Değiştir").hasDestructiveAction = true
             a.addButton(withTitle: "Vazgeç")
             switch a.runModal() {
-            case .alertFirstButtonReturn: browser.bookmarks.replaceAll(with: browser.bookmarks.items + result.items)
-            case .alertSecondButtonReturn: browser.bookmarks.replaceAll(with: result.items)
+            case .alertFirstButtonReturn: break
+            case .alertSecondButtonReturn: replacing = true
             default: return
             }
         }
+        add(result, to: browser, replacing: replacing)
+    }
+
+    static func add(_ result: BookmarkHTML.Result, to browser: Browser, replacing: Bool) {
+        let store = browser.bookmarks
+        let new = replacing ? result.items : store.new(in: result.items)
+        let count = new.reduce(0) { $0 + $1.linkCount }, known = result.linkCount - count
+        if replacing || !new.isEmpty { store.replaceAll(with: replacing ? new : store.items + new) }
+        browser.favicons.add(result.icons)
         // Kayıt hatası varsa o mesajın üstüne yazma.
-        if browser.message == nil {
-            browser.message = "\(result.linkCount) yer işareti alındı."
-                + (result.skipped > 0 ? " Web adresi olmayan \(result.skipped) kayıt atlandı." : "")
+        guard browser.message == nil else { return }
+        browser.message = [count > 0 ? "\(count) yer işareti alındı." : "Yeni yer işareti yok.",
+                           known > 0 ? "Zaten kayıtlı \(known) adres atlandı." : nil,
+                           result.skipped > 0 ? "Web adresi olmayan \(result.skipped) kayıt atlandı." : nil].compactMap(\.self).joined(separator: " ")
+    }
+
+    static func export(from browser: Browser) {
+        let panel = NSSavePanel()
+        panel.title = "Yer İşaretlerini Dışa Aktar"
+        panel.prompt = "Kaydet"
+        panel.allowedContentTypes = [.html]
+        panel.directoryURL = .documentsDirectory
+        panel.nameFieldStringValue = "WoxBrowser Yer İşaretleri.html"
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        do { try Data(BookmarkHTML.write(browser.bookmarks.items).utf8).write(to: file, options: .atomic) } catch {
+            browser.message = "Dosya kaydedilemedi: \(error.localizedDescription)"
         }
     }
 }

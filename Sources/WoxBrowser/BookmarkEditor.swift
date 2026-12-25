@@ -51,10 +51,19 @@ struct BookmarkEditor {
     // MARK: Kullanım
 
     /// `prepare` testlerde pencereye yazmak için kullanılır.
-    static func newFolder(in store: BookmarkStore, prepare: (BookmarkEditor) -> Void = { _ in }) {
+    static func newFolder(in store: BookmarkStore, parent: Bookmark.ID? = nil, prepare: (BookmarkEditor) -> Void = { _ in }) {
         let e = BookmarkEditor(title: "Yeni Klasör", button: "Oluştur", name: "")
         prepare(e)
-        if e.ask() { store.add(.folder(e.name)) }
+        if e.ask() { store.add(.folder(e.name), to: parent) }
+    }
+
+    static func newLink(in store: BookmarkStore, parent: Bookmark.ID?) {
+        let e = BookmarkEditor(title: "Yer İşareti Ekle", button: "Ekle", name: "", asksAddress: true)
+        while e.ask() {
+            if let url = e.url { return store.add(.link(e.name, url), to: parent) }
+            NSSound.beep()
+            e.alert.informativeText = "Geçerli bir adres yaz, örneğin ornek.com"
+        }
     }
 
     static func edit(_ b: Bookmark, in store: BookmarkStore, prepare: (BookmarkEditor) -> Void = { _ in }) {
@@ -80,6 +89,19 @@ struct BookmarkEditor {
             guard a.runModal() == .alertFirstButtonReturn else { return }
         }
         store.remove(b.id)
+    }
+
+    /// Seçilenleri siler; geri alınamadığı için birden çoksa ya da dolu klasör varsa sorar.
+    static func delete(_ ids: Set<Bookmark.ID>, in store: BookmarkStore) {
+        let list = ids.compactMap(store.item)
+        if list.count == 1 { return delete(list[0], in: store) }
+        guard !list.isEmpty else { return }
+        let a = NSAlert()
+        a.messageText = "\(list.count) öğe silinsin mi?"
+        if list.contains(where: { $0.isFolder && $0.linkCount > 0 }) { a.informativeText = "Seçilen klasörlerin içindekiler de silinecek." }
+        a.addButton(withTitle: "Sil").hasDestructiveAction = true
+        a.addButton(withTitle: "Vazgeç")
+        if a.runModal() == .alertFirstButtonReturn { store.remove(ids) }
     }
 
     /// Yeni sekmeye favori kartı ekler; adres geçersizse yeniden sorar.

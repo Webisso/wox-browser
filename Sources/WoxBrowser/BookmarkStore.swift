@@ -98,6 +98,16 @@ final class BookmarkStore {
         return true
     }
 
+    /// Listede zaten bulunan adresleri ve böyle boşalan klasörleri çıkarır.
+    func new(in list: [Bookmark]) -> [Bookmark] {
+        list.compactMap { b in
+            guard let children = b.children else { return b.url.map(contains) == true ? nil : b }
+            var b = b
+            b.children = new(in: children)
+            return b.children!.isEmpty ? nil : b
+        }
+    }
+
     func contains(_ url: URL) -> Bool {
         func any(_ list: [Bookmark]) -> Bool { list.contains { $0.url == url || any($0.children ?? []) } }
         return any(items)
@@ -119,6 +129,8 @@ final class BookmarkStore {
     func setColor(_ id: Bookmark.ID, _ color: FolderColor?) { edit(id) { $0.color = color } }
 
     func remove(_ id: Bookmark.ID) { removeAll { $0.id == id } }
+
+    func remove(_ ids: Set<Bookmark.ID>) { removeAll { ids.contains($0.id) } }
 
     func remove(url: URL) { removeAll { $0.url == url } }
 
