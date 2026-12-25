@@ -2,6 +2,14 @@
 
 Bu dosyadaki her bölüm, o sürümün GitHub sayfasında ve uygulamadaki güncelleme penceresinde gösterilir.
 
+## 1.3.0
+
+### Yeni
+- Boş alan adı bul (`wox://domain`): adı yaz, elliye yakın uzantıda ve benzer adlarda boş olanları gör. Geliştirici menüsünde
+
+### Düzeltilenler
+- Alan adı sorgusu, aynı anda çok sayıda sorgu yapılırken takılıp kalabiliyordu
+
 ## 1.2.0
 
 ### Yeni

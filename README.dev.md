@@ -107,6 +107,7 @@ Bir adım tutmazsa eski sürüme dokunulmaz. Uygulama Developer ID ile imzalı o
 | `ErrorPage.swift` | Açılamayan sayfaların açıklamalı ekranı |
 | `SiteSecurity.swift` | Kilit, sertifika okuma ve site bilgisi penceresi |
 | `DomainLookup.swift`, `LookupPage.swift` | `wox://sorgu`: alt alan adları, DNS (dig), yönlendirme (curl), WHOIS (whois, olmazsa RDAP) |
+| `DomainSearch.swift`, `DomainSearchPage.swift` | `wox://domain`: boş alan adı arama (RDAP, olmayan uzantılarda WHOIS) |
 | `Subdomains.swift` | Alt alan adı bulucu ve Cloudflare kontrolü |
 | `CopyUnlock.swift` | Kopyalamayı engelleyen sitelerde engeli kaldırır |
 | `QRCode.swift` | Sayfanın QR kodu (PNG, SVG) |

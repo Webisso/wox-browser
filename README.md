@@ -46,6 +46,7 @@
 **Site yapanlar ve yönetenler için**
 - Çalışan yerel sunucular, telefon, tablet ve masaüstü görünümü yan yana
 - Alt alan adı, DNS, yönlendirme, WHOIS ve sertifika bilgisi
+- Boş alan adı arama: adı yaz, hangi uzantılarda boş olduğunu gör
 - Çerez ve yerel depo yöneticisi, düzenli JSON görünümü
 
 ![Alan adı sorgusu](docs/sorgu.png)
@@ -105,7 +106,7 @@ Kendin bakmak istersen **WoxBrowser › WoxBrowser Hakkında** penceresindeki **
 ## Sık sorulanlar
 
 **Verilerim nereye gidiyor?**
-Geçmişin, yer işaretlerin ve ayarların Mac'inde kalır; hesap açman gerekmez. Uygulama açılışta yeni sürüm için GitHub'a bakar. Alan adı sorgusunu kullanırsan sorguladığın ad, sonucu veren servislere gönderilir. Hava durumu widget'ı açıksa aradığın şehrin adı ve seçtiğinin konumu Open-Meteo'ya gönderilir, döviz widget'ı açıksa kurlar Merkez Bankası'ndan indirilir. Claude sohbetinde yazdıkların Anthropic'e gider; açık sayfaların gönderilmez. API anahtarın macOS Anahtar Zinciri'nde durur.
+Geçmişin, yer işaretlerin ve ayarların Mac'inde kalır; hesap açman gerekmez. Uygulama açılışta yeni sürüm için GitHub'a bakar. Alan adı sorgusunu ya da boş alan adı aramasını kullanırsan yazdığın ad, sonucu veren servislere gönderilir. Hava durumu widget'ı açıksa aradığın şehrin adı ve seçtiğinin konumu Open-Meteo'ya gönderilir, döviz widget'ı açıksa kurlar Merkez Bankası'ndan indirilir. Claude sohbetinde yazdıkların Anthropic'e gider; açık sayfaların gönderilmez. API anahtarın macOS Anahtar Zinciri'nde durur.
 
 **Chrome eklentileri çalışır mı?**
 Hayır. En çok aranan araçlar içinde geliyor.
