@@ -10,6 +10,10 @@ enum WebEngine {
         c.preferences.isElementFullscreenEnabled = true
         // Kullanıcı tıklamadan açılmak istenen pencereleri engelle.
         c.preferences.javaScriptCanOpenWindowsAutomatically = false
+        // WebKit pencere içinde pencereyi uygulamalarda kapalı tutuyor; açan tercih belgelenmemiş.
+        if c.preferences.responds(to: Selector(("_setAllowsPictureInPictureMediaPlayback:"))) {
+            c.preferences.setValue(true, forKey: "allowsPictureInPictureMediaPlayback")
+        }
         Inspector.enable(on: c)
         PageWatch.install(on: c.userContentController)
         return c

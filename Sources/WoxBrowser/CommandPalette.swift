@@ -195,6 +195,7 @@ enum PaletteItems {
                 command("Cetvel", "ruler") { DispatchQueue.main.async { b.showOverlay(.ruler) } },
                 command("Formu Örnek Bilgilerle Doldur", "square.and.pencil") { b.fillForm() },
                 command("Sayfanın QR Kodu", "qrcode") { b.showQR() },
+                command("Videoyu Pencere İçinde Pencere Yap", "pip.enter", "⌥⌘P") { b.togglePictureInPicture() },
                 command("Bu Sitede Kopyalamaya İzin Ver/Verme", "doc.on.doc") { b.toggleCopyUnlock() },
                 command("Web Denetçisi", "hammer", "⌥⌘I") { if let w = b.active.webView { Inspector.toggle(for: w) } },
             ]

@@ -328,6 +328,8 @@ final class Tab: Identifiable {
         if Self.isPlayingAudio(webView) { return true }
         if await webView.requestMediaPlaybackState() == .playing { return true }
 
+        if (try? await webView.callAsyncJavaScript(PictureInPicture.isOn, contentWorld: PageWatch.world) as? Bool) == true { return true }
+
         // Ana sayfa cevap vermiyorsa bilmiyoruz demektir: uyutma.
         guard let main = try? await webView.callAsyncJavaScript(PageWatch.isDirty, contentWorld: PageWatch.world) as? Bool
         else { return true }

@@ -18,6 +18,8 @@ struct PageToolsMenuItems: View {
                 .keyboardShortcut(hasShortcuts ? KeyboardShortcut("s", modifiers: [.command, .shift]) : nil)
             Button("Ekran Görüntüsü: Öğe Seç") { browser?.capture(.element) }
                 .keyboardShortcut(hasShortcuts ? KeyboardShortcut("s", modifiers: [.command, .option]) : nil)
+            Button("Videoyu Pencere İçinde Pencere Yap") { browser?.togglePictureInPicture() }
+                .keyboardShortcut(hasShortcuts ? KeyboardShortcut("p", modifiers: [.command, .option]) : nil)
             Divider()
             Button("Renk Seç") { browser?.pickColor() }
             Button("Yazı Tipi Bilgisi") { browser?.showOverlay(.font) }
@@ -87,6 +89,22 @@ struct SiteExceptions: View {
     }
 }
 
+enum PictureInPicture {
+    static let isOn = "return [...document.querySelectorAll('video')].some(v => v.webkitPresentationMode === 'picture-in-picture')"
+    static let toggle = """
+        const all = [...document.querySelectorAll('video')], mode = 'picture-in-picture';
+        const open = all.find(v => v.webkitPresentationMode === mode);
+        if (open) { open.webkitSetPresentationMode('inline'); return true; }
+        const area = v => { const r = v.getBoundingClientRect(); return r.width * r.height; };
+        const video = all.filter(v => v.readyState > 0 && v.videoWidth).sort((a, b) => area(b) - area(a))[0];
+        if (!video) return false;
+        video.disablePictureInPicture = false;
+        if (!video.webkitSupportsPresentationMode(mode)) return false;
+        video.webkitSetPresentationMode(mode);
+        return true;
+        """
+}
+
 /// Araçların çalıştırılması; sonuçları `browser.toolResult` üzerinden gösterilir.
 extension Browser {
     func capture(_ kind: Screenshot.Kind) {
@@ -114,6 +132,15 @@ extension Browser {
                 }
                 self.toolResult = .shots(shots)
             }
+        }
+    }
+
+    /// Sayfadaki en büyük videoyu küçük pencereye alır; zaten oradaysa sayfaya geri koyar.
+    func togglePictureInPicture() {
+        guard let webView = active.webView else { return }
+        run {
+            let found = try await webView.callAsyncJavaScript(PictureInPicture.toggle, contentWorld: PageWatch.world) as? Bool
+            if found != true { self.message = "Bu sayfada açılabilecek bir video bulunamadı. Videoyu başlatıp yeniden dene." }
         }
     }
 
