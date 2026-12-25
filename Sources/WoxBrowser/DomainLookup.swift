@@ -104,8 +104,8 @@ final class DomainLookup {
         let data = await withCheckedContinuation { c in
             DispatchQueue.global(qos: .userInitiated).async { c.resume(returning: reader.readDataToEndOfFile()) }
         }
+        // Çıktı kapandıysa iş bitmiştir. waitUntilExit burada çağrılmaz: iş parçacığı değiştiği için bitişi kaçırıp sonsuza dek bekleyebiliyor.
         killer.cancel()
-        p.waitUntilExit()
         return String(decoding: data, as: UTF8.self)
     }
 
