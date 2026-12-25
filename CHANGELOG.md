@@ -2,6 +2,26 @@
 
 Bu dosyadaki her bölüm, o sürümün GitHub sayfasında ve uygulamadaki güncelleme penceresinde gösterilir.
 
+## 1.2.0
+
+### Yeni
+- Yeni sekmede widget'lar: dörder çeşit saat, hava durumu, döviz ve takvim. Her birini Ayarlar › Widget'lar'dan aç, kapat ve ayarla; sayfada sürükleyerek sırala
+- Döviz kurları Merkez Bankası'ndan gelir, ana para birimini sen seçersin
+- Yer işareti yöneticisi (⌥⌘B): klasörler, arama, toplu taşıma ve silme
+- Chrome'dan dışa aktarılan yer işaretlerini site ikonlarıyla içe aktar; zaten kayıtlı adresler atlanır. Dışa aktarma da var
+- ⌘1–⌘8 ile o sıradaki, ⌘9 ile son sekmeye geç
+- Profil fotoğrafı: hazır fotoğraflardan seç, kendin yükle ya da baş harflerini kullan
+- Sekmeyi şeritten dışarı sürükleyince kendi penceresi açılır, sayfa yeniden yüklenmez. Sağ tık menüsünde de var: Yeni Pencereye Taşı
+- Tek sekmeli pencereyi aynı profilin başka penceresinin şeridine bırakınca birleşir; açık pencereler sonraki açılışta geri gelir
+- Pencere içinde pencere: Araçlar menüsünden ya da ⌥⌘P ile
+
+### Değişenler
+- Yeni sekme artık ⌘N ile açılır (önceden ⌘T)
+
+### Düzeltmeler
+- Ekran boyutları açıkken geri gidince sayfanın bazen yüklemede takılması
+- Siteler, çalışmayan geçiş anahtarı (passkey) yerine parola gibi yolları önerir
+
 ## 1.1.0
 
 ### Claude ile sohbet

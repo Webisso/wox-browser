@@ -83,10 +83,13 @@ Bir adım tutmazsa eski sürüme dokunulmaz. Uygulama Developer ID ile imzalı o
 | `Browser.swift` | Sekme listesi, oturum, uyutma zamanlayıcısı |
 | `Profiles.swift` | Profiller, pencereleri ve ayrı depoları |
 | `AppSettings.swift`, `SettingsView.swift` | Ayarlar ve ayarlar penceresi |
+| `Passkeys.swift` | Apple izni yokken passkey desteğini sayfalardan gizler |
 | `Tab.swift` | Tek sekme: yükleme, uyutma kararı |
 | `TabDelegate.swift` | WebKit olayları, yeni pencere, sayfa uyarıları |
 | `PageWatch.swift` | Doldurulmuş formları izleyen betik |
-| `BookmarkImport.swift` | HTML yer işareti okuyucu |
+| `BookmarkImport.swift` | HTML yer işareti okuyucu ve yazıcı |
+| `BookmarksPage.swift` | `wox://yer-isaretleri`: yer işareti yöneticisi |
+| `ProfilePhoto.swift` | Profil fotoğrafı ve baş harfler; hazır fotoğraflar macOS'in kendi resimleridir |
 | `LocalServers.swift` | Çalışan yerel sunucuları bulur |
 | `DeviceStage.swift` | Ekran boyutu görünümü |
 | `SiteTools.swift` | Ortam şeridi, site verisi silme, geliştirici menüsü |
@@ -109,6 +112,8 @@ Bir adım tutmazsa eski sürüme dokunulmaz. Uygulama Developer ID ile imzalı o
 | `QRCode.swift` | Sayfanın QR kodu (PNG, SVG) |
 | `BookmarkDrag.swift` | Yer işaretlerini sürükleme ve klasör listesi |
 | `StartPage.swift`, `StartDesign.swift` | Yeni sekme sayfası, favori kartları ve tasarım kutusu |
+| `Widgets.swift`, `WidgetSettings.swift` | Yeni sekme widget'ları ve ayarları |
+| `WidgetData.swift` | Kurlar (TCMB XML, saatte en çok bir) ve hava durumu (Open-Meteo, yarım saatte bir) |
 | `ClaudeAPI.swift` | Claude API istemcisi: modeller ve akışlı yanıt |
 | `ClaudeAccount.swift`, `ClaudeSettings.swift` | API anahtarları (Anahtar Zinciri) ve ayarları |
 | `ChatStore.swift`, `ChatView.swift`, `Markdown.swift` | Sohbetler, yan panel, `wox://sohbet` ve biçimli metin |

@@ -26,8 +26,11 @@
 - **Hafif:** Mac'in kendi web motorunu kullanır. Bakmadığın sekmeler uyur, tıklayınca geri gelir.
 - **Profiller:** İş ve özel hayatın oturumları, sekmeleri ve yer işaretleri birbirine karışmaz.
 - **Sekme grupları:** Sekmeleri renkli gruplarda topla, kaldığın yerden devam et.
-- **Yer işaretleri:** Sürükleyerek sırala, klasöre koy. Safari'den aktarabilirsin.
+- **Pencereler:** Sekmeyi şeritten dışarı sürükle, kendi penceresi olsun. Başka pencerenin şeridine bırakınca geri katılır.
+- **Pencere içinde pencere:** Videoyu küçük bir pencerede izlerken başka işine bak.
+- **Yer işaretleri:** Sürükleyerek sırala, klasöre koy. Chrome'dan ya da Safari'den aktarabilir, yöneticisinde arayıp düzenleyebilirsin.
 - **Sana göre yeni sekme:** Rengini, kartlarını ve favorilerini kendin seç.
+- **Widget'lar:** Saat, hava durumu, döviz ve takvim; dörder çeşit, hepsi ayrı ayrı açılıp kapanır.
 
 **Claude ile sohbet** (sağ üstteki yıldızlar)
 - Sayfanın yanında açılan panelde ya da ayrı sekmede sohbet et, modelini seç.
@@ -87,22 +90,28 @@ Kendin bakmak istersen **WoxBrowser › WoxBrowser Hakkında** penceresindeki **
 | Kısayol | Ne yapar |
 |---|---|
 | ⌘K | Komut paleti: sekme, yer işareti veya komut ara |
-| ⌘T, ⌘W | Sekme aç, kapat |
+| ⌘N, ⌘W | Sekme aç, kapat |
+| ⌘1 … ⌘8, ⌘9 | O sıradaki sekmeye, son sekmeye geç |
 | ⌘L | Adres çubuğuna git |
 | ⌘D | Sayfayı yer işaretlerine ekle |
 | ⌥⌘A | Claude panelini aç veya kapat |
 | ⇧⌘N | Geçici pencere |
 | ⇧⌘S | Tüm sayfanın ekran görüntüsü |
+| ⌥⌘P | Videoyu pencere içinde pencere yap |
 | ⇧⌘D | Sayfaları karart |
+| ⌥⌘B | Yer işareti yöneticisi |
 | ⇧⌘B | Yer işareti çubuğunu bulunduğun yerde göster veya gizle |
 
 ## Sık sorulanlar
 
 **Verilerim nereye gidiyor?**
-Geçmişin, yer işaretlerin ve ayarların Mac'inde kalır; hesap açman gerekmez. Uygulama açılışta yeni sürüm için GitHub'a bakar. Alan adı sorgusunu kullanırsan sorguladığın ad, sonucu veren servislere gönderilir. Claude sohbetinde yazdıkların Anthropic'e gider; açık sayfaların gönderilmez. API anahtarın macOS Anahtar Zinciri'nde durur.
+Geçmişin, yer işaretlerin ve ayarların Mac'inde kalır; hesap açman gerekmez. Uygulama açılışta yeni sürüm için GitHub'a bakar. Alan adı sorgusunu kullanırsan sorguladığın ad, sonucu veren servislere gönderilir. Hava durumu widget'ı açıksa aradığın şehrin adı ve seçtiğinin konumu Open-Meteo'ya gönderilir, döviz widget'ı açıksa kurlar Merkez Bankası'ndan indirilir. Claude sohbetinde yazdıkların Anthropic'e gider; açık sayfaların gönderilmez. API anahtarın macOS Anahtar Zinciri'nde durur.
 
 **Chrome eklentileri çalışır mı?**
 Hayır. En çok aranan araçlar içinde geliyor.
+
+**Geçiş anahtarı (passkey) ile girebilir miyim?**
+Şimdilik hayır. Apple bunun için tarayıcılara ayrıca izin veriyor. O zamana kadar siteye parolanla ya da önerdiği başka bir yolla gir.
 
 **Nasıl kaldırırım?**
 Uygulamayı Çöp Sepeti'ne at ya da `brew uninstall --cask wox-browser` yaz. Verilerini de silmek için `brew uninstall --zap --cask wox-browser` kullan.
