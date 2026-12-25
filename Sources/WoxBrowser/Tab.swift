@@ -225,7 +225,8 @@ final class Tab: Identifiable {
                     let isNew = self.url != url
                     self.url = url
                     self.updateSecurity()
-                    self.syncMirrors()
+                    // Asıl sayfa geri giderken aynaları yüklemek WebKit'i yarı yolda takabiliyor; bitince `pageFinished` eşitler.
+                    if !w.isLoading { self.syncMirrors() }
                     self.applyDarkPages()
                     // Sayfa yenilenmeden değişen adresler (tek sayfalı uygulamalar).
                     if isNew, !w.isLoading { self.browser?.recordVisit(url, title: self.title) }
