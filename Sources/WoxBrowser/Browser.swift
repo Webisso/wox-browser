@@ -252,6 +252,12 @@ final class Browser {
     }
 
     /// Sonraki (+1) veya önceki (-1) görünür sekme; uçlarda başa döner.
+    /// ⌘1–⌘8 şeritte görünen o sıradaki sekme, ⌘9 her zaman sonuncusu.
+    func selectTab(number n: Int) {
+        let list = visibleTabs
+        if let tab = n == 9 ? list.last : list[safe: n - 1] { select(tab) }
+    }
+
     func selectNeighbor(_ step: Int) {
         let tabs = visibleTabs
         guard let i = tabs.firstIndex(where: { $0.id == activeID }) else { return }

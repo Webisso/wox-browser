@@ -18,7 +18,7 @@ struct BrowserCommands: Commands {
             }
         }
         CommandGroup(replacing: .newItem) {
-            Button("Yeni Sekme") { browser?.newTab() }.keyboardShortcut("t")
+            Button("Yeni Sekme") { browser?.newTab() }.keyboardShortcut("n")
             Button("Yeni Geçici Pencere") { manager.openTemporaryWindow() }.keyboardShortcut("n", modifiers: [.command, .shift])
         }
         CommandGroup(replacing: .importExport) {
@@ -67,6 +67,12 @@ struct BrowserCommands: Commands {
             Divider()
             Button("Sonraki Sekme") { browser?.selectNeighbor(1) }.keyboardShortcut(.tab, modifiers: .control)
             Button("Önceki Sekme") { browser?.selectNeighbor(-1) }.keyboardShortcut(.tab, modifiers: [.control, .shift])
+            Menu("Sekmeye Git") {
+                ForEach(1..<10) { n in
+                    Button(n == 9 ? "Son Sekme" : "\(n). Sekme") { browser?.selectTab(number: n) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(n)")))
+                }
+            }
         }
         CommandMenu("Geçmiş") {
             Button("Geçmişi Göster") { browser?.show(.history) }.keyboardShortcut("y").disabled(browser == nil)

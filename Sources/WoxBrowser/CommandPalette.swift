@@ -170,7 +170,7 @@ enum PaletteItems {
             PaletteItem(id: "komut-\(title)", title: title, subtitle: keys, icon: .symbol(symbol), action: action)
         }
         var list = [
-            command("Yeni Sekme", "plus", "⌘T") { b.newTab() },
+            command("Yeni Sekme", "plus", "⌘N") { b.newTab() },
             command("Yeni Geçici Pencere", "eyeglasses", "⇧⌘N") { m.openTemporaryWindow() },
         ]
         list.append(command("Sekmeyi Yeni Gruba Ekle", "plus.rectangle.on.folder", "⌥⌘G") { b.startGroup(with: b.active) })
