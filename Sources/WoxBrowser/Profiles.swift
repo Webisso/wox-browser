@@ -3,7 +3,7 @@ import Observation
 import SwiftUI
 import WebKit
 
-struct Profile: Codable, Identifiable, Equatable {
+struct Profile: Codable, Identifiable, Hashable {
     /// İlk profil WebKit'in varsayılan deposunu kullanır; önceki sürümde açılan oturumlar korunur.
     static let firstID = UUID(uuidString: "00000000-0000-4000-8000-000000000001")!
     static let palette = ["#1E3A5F", "#3B2A5C", "#5C2A3E", "#1F4D3F", "#5A3A1C", "#BFD9F2", "#D9CCF0", "#F5CEDA", "#C9E8D5", "#F5DEB8"]
@@ -12,8 +12,15 @@ struct Profile: Codable, Identifiable, Equatable {
     var name: String
     /// Pencerenin arka plan rengi; nil ise sistem rengi.
     var colorHex: String?
+    /// Profil klasöründeki fotoğrafın adı; yoksa baş harfler gösterilir.
+    var photo: String?
 
     var color: Color? { colorHex.flatMap(Color.init(hex:)) }
+
+    /// Adın ilk iki sözcüğünün baş harfleri.
+    var initials: String {
+        name.split(whereSeparator: \.isWhitespace).prefix(2).compactMap(\.first).map { String($0).uppercased(with: Locale(identifier: "tr")) }.joined()
+    }
 }
 
 /// Profiller ve pencereleri. Her profil ayrı bir WebKit deposu (çerez, oturum, önbellek, site verisi)
@@ -44,6 +51,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     @ObservationIgnored let blocker: ContentBlocker
     @ObservationIgnored private var lastLook: PageLook?
     @ObservationIgnored private var aboutWindow: NSWindow?
+    @ObservationIgnored private var photos: [String: NSImage] = [:]
     let localServers = LocalServers()
     let updater: Updater
     let claude: ClaudeAccount
@@ -194,6 +202,37 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         guard let i = profiles.firstIndex(where: { $0.id == profile.id }), profiles[i] != profile else { return }
         profiles[i] = profile
         save()
+    }
+
+    func photo(of p: Profile) -> NSImage? {
+        guard let name = p.photo else { return nil }
+        if let old = photos[name] { return old }
+        let image = NSImage(contentsOf: folder(p.id).appending(path: name))
+        photos[name] = image
+        return image
+    }
+
+    /// Fotoğrafı kare kırpıp profilin klasörüne koyar; `nil` baş harflere döner. Resim okunamazsa `false`.
+    @discardableResult
+    func setPhoto(_ data: Data?, for id: Profile.ID) -> Bool {
+        guard var p = profiles.first(where: { $0.id == id }) else { return false }
+        let old = p.photo
+        p.photo = nil
+        if let data {
+            guard let png = ProfilePhoto.square(data) else { return false }
+            let name = "foto-\(UUID().uuidString).png", dir = folder(id)
+            do {
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                try png.write(to: dir.appending(path: name), options: .atomic)
+            } catch { return false }
+            p.photo = name
+        }
+        update(p)
+        if let old {
+            photos[old] = nil
+            try? FileManager.default.removeItem(at: folder(id).appending(path: old))
+        }
+        return true
     }
 
     /// Profili bütün site verisiyle siler. Klasörü (yer işaretleri dahil) Çöp Sepeti'ne gider.

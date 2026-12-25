@@ -296,6 +296,7 @@ private struct ProfileSettings: View {
         Form {
             ForEach(manager.profiles) { p in
                 Section {
+                    ProfilePhotoRow(profile: p)
                     TextField("Ad", text: Binding(get: { p.name }, set: { var n = p; n.name = $0; manager.update(n) }))
                     LabeledContent("Arka plan rengi") { swatches(p) }
                     HStack {

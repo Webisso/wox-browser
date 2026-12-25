@@ -104,12 +104,12 @@ struct ProfileMenu: View {
             Button("Ayarlar…") { manager.showSettings() }
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: "person.crop.circle.fill").font(.system(size: 14))
+                if let profile { ProfileAvatar(profile: profile, size: 20) }
                 Text(profile?.name ?? "").font(.system(size: 12, weight: .medium)).lineLimit(1)
             }
-            .padding(.horizontal, 9)
+            .padding(.leading, 4).padding(.trailing, 10)
             .frame(height: 28)
-            .frame(maxWidth: 140)
+            .frame(maxWidth: 150)
             .background(.quaternary.opacity(0.6), in: .capsule)
             .contentShape(.capsule)
         }
@@ -126,7 +126,9 @@ struct ProfileMenuItems: View {
 
     var body: some View {
         ForEach(manager.profiles) { p in
-            Toggle(p.name, isOn: Binding(get: { p.id == checked }, set: { _ in manager.openWindow(p.id) }))
+            Toggle(isOn: Binding(get: { p.id == checked }, set: { _ in manager.openWindow(p.id) })) {
+                Label { Text(p.name) } icon: { if let image = ProfilePhoto.menuImage(p, manager) { Image(nsImage: image) } }
+            }
         }
         Divider()
         Button("Yeni Geçici Pencere") { manager.openTemporaryWindow() }

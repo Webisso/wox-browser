@@ -18,6 +18,7 @@ struct StartPage: View {
             VStack(spacing: 28) {
                 if design.showsTitle || browser.isTemporary {
                     VStack(spacing: 8) {
+                        if let profile, profile.photo != nil { ProfileAvatar(profile: profile, size: 72).padding(.bottom, 4) }
                         Text(browser.isTemporary ? "Geçici Pencere" : profile?.name ?? "WoxBrowser")
                             .font(.system(size: 30, weight: .semibold, design: .rounded))
                         if browser.isTemporary {
