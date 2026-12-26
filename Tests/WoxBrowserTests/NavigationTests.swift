@@ -49,7 +49,7 @@ import Testing
 
     @Test func addressFieldKeyboard() async throws {
         let b = Browser(); let w = host(b)
-        let f = try #require(find(AddressField.Field.self, in: w.contentView))
+        let f = try #require(addressBar(in: w.contentView))
         try await eventually("açılışta odak") { f.currentEditor() != nil }
 
         // Yaz + Return

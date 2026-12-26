@@ -13,13 +13,14 @@ struct ContentView: View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
                 TabStrip()
-                Toolbar(profileID: profileID)
+                Toolbar(profileID: profileID).zIndex(1)     // öneri listesi aşağı taşar
                 if browser.showsBookmarkBar { BookmarkBar() }
                 if let stripe = browser.environment.color { stripe.frame(height: 3) } else { Divider() }
             }
             .background(color ?? Color(nsColor: .windowBackgroundColor))
             // Yazılar profil renginin üzerinde her zaman okunsun.
             .environment(\.colorScheme, color.map { $0.needsLightText ? .dark : .light } ?? systemScheme)
+            .zIndex(1)
             ChatSplit { page }
         }
         .overlay { if browser.showsPalette { CommandPalette() } }
@@ -43,17 +44,22 @@ struct ContentView: View {
                 ErrorPage(tab: tab, failure: failure, browser: browser)
             } else if let page = tab.internalPage {
                 InternalPageView(page: page, tab: tab)
+            } else if let file = tab.previewFile {
+                FilePreview(url: file).id(file)
             } else if tab.url == nil, tab.webView == nil {
                 if browser.settings.values.newTab == .blank {
                     Color(nsColor: .windowBackgroundColor)
                 } else {
-                    StartPage(profile: manager.profile(profileID), start: browser.start)
+                    StartPage(profile: manager.profile(profileID), start: browser.start).modifier(FileDrop(browser: browser))
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) {
-            if browser.isFinding { FindBar(browser: browser) }
+            VStack(alignment: .trailing, spacing: 0) {
+                if browser.isFinding { FindBar(browser: browser) }
+                DownloadNotices(browser: browser)
+            }
         }
         .overlay(alignment: .bottomTrailing) {
             if let result = browser.toolResult { ToolResultView(browser: browser, result: result) }

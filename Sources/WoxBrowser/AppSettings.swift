@@ -23,6 +23,16 @@ enum SearchEngine: String, Codable, CaseIterable, Identifiable {
         case .yandex: "https://yandex.com.tr/search/?text="
         }
     }
+
+    /// Yazarken arama önerisi veren adres; metin sonuna eklenir.
+    var suggestPrefix: String {
+        switch self {
+        case .google: "https://suggestqueries.google.com/complete/search?client=firefox&ie=utf-8&oe=utf-8&hl=\(Locale.current.language.languageCode?.identifier ?? "tr")&q="
+        case .duckduckgo: "https://duckduckgo.com/ac/?type=list&q="
+        case .bing: "https://api.bing.com/osjson.aspx?query="
+        case .yandex: "https://suggest.yandex.com.tr/suggest-ff.cgi?part="
+        }
+    }
 }
 
 struct Preferences: Codable, Equatable {
@@ -47,6 +57,10 @@ struct Preferences: Codable, Equatable {
     var newTab = NewTab.start
     var customPage = ""
     var searchEngine = SearchEngine.google
+    /// Adres çubuğuna yazılanlar öneri için arama motoruna gönderilir.
+    var showsSearchSuggestions = true
+    /// Otomatik düzeltme ve tamamlama; kapalıyken yazılan hiç değişmez.
+    var correctsTyping = false
     var theme = Theme.system
     var barPlaces = Set(BarPlace.allCases)
     var barStyle = BarStyle.both
@@ -92,6 +106,8 @@ struct Preferences: Codable, Equatable {
         newTab = read(.newTab, newTab)
         customPage = read(.customPage, customPage)
         searchEngine = read(.searchEngine, searchEngine)
+        showsSearchSuggestions = read(.showsSearchSuggestions, showsSearchSuggestions)
+        correctsTyping = read(.correctsTyping, correctsTyping)
         theme = read(.theme, theme)
         // Önceki sürümlerde tek bir aç/kapa vardı.
         if let old = try? decoder.container(keyedBy: OldKeys.self).decodeIfPresent(Bool.self, forKey: .showsBookmarkBar), !old { barPlaces = [] }

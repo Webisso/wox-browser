@@ -119,9 +119,21 @@ struct BookmarkEditor {
         }
     }
 
-    static func addPage(of browser: Browser) {
-        guard !browser.isTemporary, let url = browser.active.url else { return }
-        let e = BookmarkEditor(title: "Yer İşareti Ekle", button: "Ekle", name: browser.active.displayTitle, url: url)
-        if e.ask() { browser.bookmarks.add(.link(e.name, e.url ?? url)) }
+    /// Açık sayfayı ekler: ad sayfanın adıyla dolu ve seçili gelir. Zaten ekliyse onu düzenler.
+    static func addPage(of browser: Browser, to folder: Bookmark.ID? = nil, prepare: (BookmarkEditor) -> Void = { _ in }) {
+        guard !browser.isTemporary else { return }
+        add(browser, "Yer İşareti Ekle", to: browser.bookmarks, folder, prepare)
+    }
+
+    static func addPageToFavorites(of browser: Browser, prepare: (BookmarkEditor) -> Void = { _ in }) {
+        add(browser, "Yeni Sekme Favorisi Ekle", to: browser.start.favorites, nil, prepare)
+    }
+
+    private static func add(_ browser: Browser, _ title: String, to store: BookmarkStore, _ folder: Bookmark.ID?, _ prepare: (BookmarkEditor) -> Void) {
+        guard let url = browser.active.url else { return }
+        if let old = store.item(for: url) { return edit(old, in: store, prepare: prepare) }
+        let e = BookmarkEditor(title: title, button: "Kaydet", name: browser.active.displayTitle, url: url)
+        prepare(e)
+        if e.ask() { store.add(.link(e.name, e.url ?? url), to: folder) }
     }
 }

@@ -27,6 +27,8 @@ final class DownloadItem: Identifiable {
     @ObservationIgnored fileprivate var observer: NSKeyValueObservation?
     /// İndirme bitene kadar kullanılan geçici dosya.
     @ObservationIgnored fileprivate var partial: URL?
+    /// İndirme bitince, başarısız ya da iptal olunca çağrılır.
+    @ObservationIgnored var onEnd: (() -> Void)?
 
     var id: UUID { record.id }
     var isRunning: Bool { record.state == .running }
@@ -69,7 +71,8 @@ final class DownloadStore: NSObject, WKDownloadDelegate {
         }
     }
 
-    func start(_ download: WKDownload) {
+    @discardableResult
+    func start(_ download: WKDownload) -> DownloadItem {
         let source = download.originalRequest?.url
         let item = DownloadItem(.init(name: source?.lastPathComponent ?? "indirme", source: source))
         item.download = download
@@ -83,13 +86,14 @@ final class DownloadStore: NSObject, WKDownloadDelegate {
         }
         download.delegate = self
         items.insert(item, at: 0)
+        return item
     }
 
     /// Yeniden indirme; istek bu profilin çerezleriyle gider.
-    func retry(_ item: DownloadItem, using webView: WKWebView) {
-        guard let source = item.record.source, !item.isRunning else { return }
+    func retry(_ item: DownloadItem, using webView: WKWebView) async -> DownloadItem? {
+        guard let source = item.record.source, !item.isRunning else { return nil }
         items.removeAll { $0 === item }
-        Task { start(await webView.startDownload(using: URLRequest(url: source))) }
+        return start(await webView.startDownload(using: URLRequest(url: source)))
     }
 
     func cancel(_ item: DownloadItem) {
@@ -211,6 +215,8 @@ final class DownloadStore: NSObject, WKDownloadDelegate {
         if let partial = item.partial { try? FileManager.default.removeItem(at: partial) }
         item.partial = nil
         save()
+        item.onEnd?()
+        item.onEnd = nil
     }
 
     private func save() {

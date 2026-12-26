@@ -45,3 +45,10 @@ func find<T: NSView>(_ type: T.Type, in view: NSView?) -> T? {
     for s in view.subviews { if let v = find(type, in: s) { return v } }
     return nil
 }
+
+/// Araç çubuğundaki adres kutusu; yeni sekmedeki arama kutusu da aynı türdendir.
+func addressBar(in view: NSView?) -> AddressField.Field? {
+    if let f = view as? AddressField.Field, f.accessibilityLabel() == "Adres çubuğu" { return f }
+    for s in view?.subviews ?? [] { if let f = addressBar(in: s) { return f } }
+    return nil
+}

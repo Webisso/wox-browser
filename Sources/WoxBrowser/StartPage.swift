@@ -7,7 +7,7 @@ struct StartPage: View {
     @Environment(Browser.self) private var browser
     @Environment(ProfileManager.self) private var manager
     @Environment(\.colorScheme) private var systemScheme
-    @State private var query = ""
+    @State private var suggester = AddressSuggester()
     @State private var isDesigning = false
 
     var body: some View {
@@ -27,7 +27,7 @@ struct StartPage: View {
                     }
                 }
                 if design.showsWidgets, !design.widgets.isEmpty, !browser.isTemporary { WidgetBoard(start: start) }
-                if design.showsSearch { search }
+                if design.showsSearch { search.zIndex(1) }
                 if browser.settings.values.showsLocalServers { localServers }
                 if design.showsFavorites, !browser.isTemporary {
                     LazyVGrid(columns: columns, spacing: 18) {
@@ -62,6 +62,7 @@ struct StartPage: View {
                 base.overlay(color == nil || design.color != nil ? .clear : .black.opacity(0.08))
             }
         }
+        .overlay(alignment: .topTrailing) { quickLinks }
         .overlay(alignment: .bottomTrailing) {
             if !browser.isTemporary {
                 Button { isDesigning.toggle() } label: {
@@ -87,14 +88,29 @@ struct StartPage: View {
     private var search: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField("\(browser.settings.values.searchEngine.name) ile ara veya adres yaz", text: $query)
-                .textFieldStyle(.plain).font(.system(size: 15))
-                .onSubmit { browser.open(address: query) }
+            AddressField(
+                tabID: browser.activeID, text: "", focusRequest: 0, browser: browser, suggester: suggester,
+                placeholder: "\(browser.settings.values.searchEngine.name) ile ara veya adres yaz", fontSize: 15,
+                onSubmit: { browser.open(address: $0) },
+                onOpen: { browser.open(bookmark: $0) },
+                onCancel: {}
+            )
         }
         .padding(.horizontal, 16)
         .frame(height: 42)
         .frame(maxWidth: 520)
         .background(.quaternary.opacity(0.7), in: .capsule)
+        .overlay(alignment: .top) { SuggestionList(suggester: suggester).fixedSize(horizontal: false, vertical: true).offset(y: 48) }
+    }
+
+    /// Sağ üstteki Gmail, Drive ve Meet yazıları; bu sekmede açılır.
+    private var quickLinks: some View {
+        HStack(spacing: 4) {
+            ForEach(QuickLink.allCases.filter(start.design.quickLinks.contains)) { link in
+                QuickLinkButton(link: link) { browser.open(bookmark: link.url) }
+            }
+        }
+        .padding(.horizontal, 18).padding(.vertical, 14)
     }
 
     /// Çalışan sunucu yoksa hiç yer kaplamaz.
@@ -147,6 +163,22 @@ struct StartPage: View {
             .buttonStyle(.plain)
             .help(url.absoluteString)
         }
+    }
+}
+
+private struct QuickLinkButton: View {
+    let link: QuickLink
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(link.name).font(.system(size: 13)).underline(hovering)
+                .padding(.horizontal, 8).padding(.vertical, 6).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(link.url.host() ?? "")
     }
 }
 

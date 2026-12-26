@@ -91,16 +91,21 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
             }
             return .allow
         }
+        // Yerel dosyadaki bağlantı başka bir yerel dosyaya gidiyorsa indirmek yerine göster.
+        if let url = response.response.url, url.isFileURL, response.isForMainFrame, LocalFile.kind(url) != .web {
+            if !isMirror { tab?.load(url) }
+            return .cancel
+        }
         // Aynalar aynı dosyayı ikinci kez indirmesin.
         return isMirror ? .cancel : .download
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
-        tab?.browser?.downloads.start(download)
+        tab?.browser?.startDownload(download)
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
-        tab?.browser?.downloads.start(download)
+        tab?.browser?.startDownload(download)
         tab?.becameDownload()
     }
 
@@ -108,7 +113,7 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// kaldırılırsa yalnızca bu iki menü öğesi çalışmaz.
     @objc(_webView:contextMenuDidCreateDownload:)
     func contextMenuDownload(_ webView: WKWebView, download: WKDownload) {
-        tab?.browser?.downloads.start(download)
+        tab?.browser?.startDownload(download)
     }
 
     // MARK: Yeni pencere isteyen sayfalar yeni sekmede açılır

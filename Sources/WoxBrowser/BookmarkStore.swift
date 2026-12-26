@@ -108,9 +108,14 @@ final class BookmarkStore {
         }
     }
 
-    func contains(_ url: URL) -> Bool {
-        func any(_ list: [Bookmark]) -> Bool { list.contains { $0.url == url || any($0.children ?? []) } }
-        return any(items)
+    func contains(_ url: URL) -> Bool { item(for: url) != nil }
+
+    func item(for url: URL) -> Bookmark? {
+        func find(_ list: [Bookmark]) -> Bookmark? {
+            for b in list { if b.url == url { return b }; if let f = find(b.children ?? []) { return f } }
+            return nil
+        }
+        return find(items)
     }
 
     func add(_ bookmark: Bookmark, to folder: Bookmark.ID? = nil) {

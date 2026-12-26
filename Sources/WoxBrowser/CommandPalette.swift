@@ -186,7 +186,7 @@ enum PaletteItems {
                 command("Bu Sitenin Önbelleğini Sil ve Yenile", "trash") { SiteData.confirmAndDelete(.cache, in: b) },
                 command("Bu Sitenin Çerezlerini Sil…", "trash") { SiteData.confirmAndDelete(.cookies, in: b) },
                 command("Bu Sitenin Bütün Verisini Sil…", "trash") { SiteData.confirmAndDelete(.everything, in: b) },
-                command("Sayfayı Yer İşaretlerine Ekle", "star", "⌘D") { b.bookmarkActivePage() },
+                command("Sayfayı Yer İşaretlerine Ekle", "star", "⌘D") { DispatchQueue.main.async { BookmarkEditor.addPage(of: b) } },
                 command("Ekran Görüntüsü: Görünen Alan", "camera") { b.capture(.visible) },
                 command("Ekran Görüntüsü: Tam Sayfa", "camera", "⇧⌘S") { b.capture(.fullPage) },
                 command("Ekran Görüntüsü: Öğe Seç", "camera.viewfinder", "⌥⌘S") { DispatchQueue.main.async { b.capture(.element) } },

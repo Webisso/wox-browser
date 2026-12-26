@@ -44,25 +44,26 @@ import Testing
 
     /// Gerçek pencere: klavyeden yazılır gibi yazılıp düğmeye basılır. Pencere saydamdır, ekranda görünmez.
     /// Kapanan pencere test programının döngüsünü de durdurduğu için build.sh bunu ayrı süreçte çalıştırır.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["WOX_DIALOG"] != nil)) func editorDialog() {
-        func type(_ text: String, button: Int) -> (BookmarkEditor) -> Void {
-            { e in
-                e.alert.window.alphaValue = 0
-                let timer = Timer(timeInterval: 0.05, repeats: false) { _ in
-                    MainActor.assumeIsolated {
-                        #expect(e.alert.window.firstResponder === e.nameField.currentEditor())
-                        let editor = e.nameField.currentEditor() as? NSTextView
-                        editor?.selectAll(nil)
-                        editor?.insertText(text, replacementRange: editor!.selectedRange())
-                        e.alert.buttons[button].performClick(nil)
-                        // Zamanlayıcıdan basılan düğme pencereyi ancak sonraki olayda kapatır.
-                        NSApp.postEvent(NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
-                                                           windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0)!, atStart: false)
-                    }
+    private func type(_ text: String, button: Int) -> (BookmarkEditor) -> Void {
+        { e in
+            e.alert.window.alphaValue = 0
+            let timer = Timer(timeInterval: 0.05, repeats: false) { _ in
+                MainActor.assumeIsolated {
+                    #expect(e.alert.window.firstResponder === e.nameField.currentEditor())
+                    let editor = e.nameField.currentEditor() as? NSTextView
+                    editor?.selectAll(nil)
+                    editor?.insertText(text, replacementRange: editor!.selectedRange())
+                    e.alert.buttons[button].performClick(nil)
+                    // Zamanlayıcıdan basılan düğme pencereyi ancak sonraki olayda kapatır.
+                    NSApp.postEvent(NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
+                                                       windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0)!, atStart: false)
                 }
-                RunLoop.main.add(timer, forMode: .modalPanel)
             }
+            RunLoop.main.add(timer, forMode: .modalPanel)
         }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["WOX_DIALOG"] != nil)) func editorDialog() {
         let s = BookmarkStore()
         BookmarkEditor.newFolder(in: s, prepare: type("İş Klasörü", button: 0))
         #expect(s.items.map(\.title) == ["İş Klasörü"])
@@ -75,6 +76,18 @@ import Testing
         #expect(s.items[1].title.isEmpty && s.items[1].url == u)
     }
 
+    /// Sayfa eklenirken ad dolu gelir; ikinci kez eklemek aynı öğeyi düzenler.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["WOX_DIALOG"] != nil)) func addPageDialog() {
+        let b = Browser(); b.active.load(u)
+        BookmarkEditor.addPage(of: b) { e in #expect(e.name == "example.com"); type("Vazgeçilen", button: 1)(e) }
+        #expect(b.bookmarks.items.isEmpty)
+        BookmarkEditor.addPage(of: b, prepare: type("Örnek", button: 0))
+        BookmarkEditor.addPage(of: b) { e in #expect(e.name == "Örnek"); type("Yeni ad", button: 0)(e) }
+        #expect(b.bookmarks.items.map(\.title) == ["Yeni ad"] && b.bookmarks.items[0].url == u)
+        BookmarkEditor.addPageToFavorites(of: b, prepare: type("Fav", button: 0))
+        #expect(b.start.favorites.items.map(\.title) == ["Fav"])
+    }
+
     @Test func overflow() {
         let items = (0..<20).map { Bookmark.link("Yer işareti \($0)", u) }
         let one = BookmarkBar.width(of: items[0]) + BookmarkBar.spacing
@@ -82,11 +95,5 @@ import Testing
         #expect(BookmarkBar.visibleCount(items, width: one * 3) == 2)   // » için yer ayrılır
         #expect(BookmarkBar.visibleCount(items, width: 10) == 0)
         #expect(BookmarkBar.width(of: .link(String(repeating: "uzun ", count: 50), u)) == 180)
-    }
-
-    @Test func bookmarkPageOnce() {
-        let b = Browser(); b.active.load(u)
-        b.bookmarkActivePage(); b.bookmarkActivePage()
-        #expect(b.bookmarks.items.count == 1)
     }
 }

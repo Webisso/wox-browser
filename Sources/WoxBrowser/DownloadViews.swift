@@ -35,7 +35,7 @@ struct DownloadsButton: View {
                     }
                     .frame(width: 360)
                 }
-                .onChange(of: store.items.first?.id) { isOpen = true }
+                .symbolEffect(.bounce.down, value: store.items.first?.id)
         }
     }
 }
@@ -61,15 +61,18 @@ struct DownloadRow: View {
                 IconButton("magnifyingglass", "Finder'da Göster") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
             } else if item.record.source != nil {
                 IconButton("arrow.clockwise", "Yeniden İndir") {
-                    browser.downloads.retry(item, using: browser.active.webView ?? browser.helperWebView)
+                    browser.retry(item)
                 }
             }
         }
         .frame(height: isRoomy ? 56 : 48)
         .contentShape(.rect)
-        .onTapGesture(count: 2) { open() }
+        .onTapGesture { browser.open(download: item) }
         .contextMenu {
-            if item.fileExists { Button("Aç", action: open) }
+            if item.fileExists, let file = item.record.file {
+                Button("Aç") { browser.open(download: item) }
+                Button("Varsayılan Uygulamada Aç") { NSWorkspace.shared.open(file) }
+            }
             if let source = item.record.source {
                 Button("Adresi Kopyala") {
                     NSPasteboard.general.clearContents()
@@ -80,8 +83,80 @@ struct DownloadRow: View {
         }
         .help(item.record.file?.path ?? "")
     }
+}
 
-    private func open() {
-        if item.record.state == .finished, item.fileExists, let file = item.record.file { NSWorkspace.shared.open(file) }
+/// Sayfanın sağ üstünde kayarak beliren indirme bildirimleri.
+struct DownloadNotices: View {
+    let browser: Browser
+
+    var body: some View {
+        // Kaydedilecek yer sorulurken henüz gösterilecek bir şey yoktur.
+        let list = browser.notices.filter { $0.record.file != nil || !$0.isRunning }
+        VStack(spacing: 8) {
+            ForEach(list) { item in
+                DownloadNotice(item: item, browser: browser)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .padding(list.isEmpty ? 0 : 14)
+        .animation(.spring(duration: 0.4, bounce: 0.25), value: list.map(\.id))
+    }
+}
+
+private struct DownloadNotice: View {
+    let item: DownloadItem
+    let browser: Browser
+    @State private var hovering = false
+
+    private var title: String {
+        switch item.record.state {
+        case .running: "İndiriliyor"
+        case .finished: "İndirildi"
+        case .failed: "İndirilemedi"
+        case .cancelled: "İptal edildi"
+        }
+    }
+
+    var body: some View {
+        let state = item.record.state
+        HStack(spacing: 12) {
+            Image(nsImage: item.icon).resizable().frame(width: 34, height: 34)
+                .overlay(alignment: .bottomTrailing) {
+                    if state != .running {
+                        Image(systemName: state == .finished ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                            .font(.system(size: 15)).foregroundStyle(.white, state == .finished ? .green : .red)
+                            .offset(x: 4, y: 3).transition(.scale.combined(with: .opacity))
+                    }
+                }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.record.name).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                if item.isRunning { ProgressView(value: item.record.size > 0 ? item.fraction : nil).controlSize(.small) }
+                Text("\(title) · \(item.status)").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).monospacedDigit()
+            }
+            Spacer(minLength: 0)
+            if state == .finished, let file = item.record.file {
+                IconButton("magnifyingglass", "Finder'da Göster") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+            }
+            IconButton("xmark", "Bildirimi kapat") { browser.hideNotice(item) }
+        }
+        .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 10)
+        .frame(width: 330)
+        .background(.regularMaterial, in: .rect(cornerRadius: 14))
+        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.quaternary) }
+        .shadow(color: .black.opacity(0.2), radius: 14, y: 5)
+        .contentShape(.rect)
+        .onTapGesture {
+            guard state == .finished else { return }
+            browser.open(download: item)
+            browser.hideNotice(item)
+        }
+        .onHover { hovering = $0 }
+        .animation(.snappy, value: state)
+        .help(state == .finished ? "Açmak için tıkla" : "")
+        // Fare üstündeyken kapanmaz; durum değişince süre baştan başlar.
+        .task(id: "\(state)\(hovering)") {
+            guard !hovering, (try? await Task.sleep(for: .seconds(5))) != nil else { return }
+            browser.hideNotice(item)
+        }
     }
 }

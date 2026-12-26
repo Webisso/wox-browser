@@ -16,11 +16,14 @@ enum AddressParser {
     }
 
     static func searchURL(for query: String, engine: SearchEngine) -> URL? {
-        // "+" ve "&" aramada anlam değiştirir; bu yüzden harf ve rakam dışını kodluyoruz.
+        encoded(query).flatMap { URL(string: engine.prefix + $0) }
+    }
+
+    /// "+" ve "&" aramada anlam değiştirir; bu yüzden harf ve rakam dışını kodluyoruz.
+    static func encoded(_ query: String) -> String? {
         let safe = CharacterSet.alphanumerics.intersection(CharacterSet(charactersIn: "\u{0}"..."\u{7F}"))
             .union(CharacterSet(charactersIn: "-._~"))
-        guard let q = query.addingPercentEncoding(withAllowedCharacters: safe) else { return nil }
-        return URL(string: engine.prefix + q)
+        return query.addingPercentEncoding(withAllowedCharacters: safe)
     }
 
     /// "ornek.com/yol", "localhost:3000", "192.168.1.1" gibi şemasız adresler.

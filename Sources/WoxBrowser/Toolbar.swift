@@ -31,7 +31,10 @@ struct Toolbar: View {
                     tabID: tab.id,
                     text: tab.url?.absoluteString ?? "",
                     focusRequest: browser.addressFocusRequest,
+                    browser: browser,
+                    suggester: browser.suggester,
                     onSubmit: { browser.open(address: $0); DispatchQueue.main.async { browser.focusPage() } },
+                    onOpen: { browser.active.load($0); DispatchQueue.main.async { browser.focusPage() } },
                     onCancel: { browser.focusPage() }
                 )
                 let zoom = browser.zoom(for: tab.url)
@@ -46,7 +49,9 @@ struct Toolbar: View {
             .padding(.trailing, 4)
             .frame(height: 28)
             .background(.quaternary.opacity(0.6), in: .capsule)
+            .overlay(alignment: .top) { SuggestionList(suggester: browser.suggester).fixedSize(horizontal: false, vertical: true).offset(y: 34) }
             .padding(.horizontal, 4)
+            .zIndex(1)
 
             DownloadsButton()
 

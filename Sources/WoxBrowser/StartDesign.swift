@@ -18,6 +18,7 @@ struct StartDesign: Codable, Equatable {
     var showsFavorites = true
     var showsBookmarks = true
     var cardSize = CardSize.medium
+    var quickLinks = Set(QuickLink.allCases)
     var showsWidgets = true
     /// Açık widget'lar, sayfadaki sırasıyla. İlk açılışta internet gerektirmeyen ikisi gelir.
     var widgets: [WidgetKind] = [.clockDigital, .calendarDay]
@@ -35,6 +36,7 @@ struct StartDesign: Codable, Equatable {
         showsFavorites = read(.showsFavorites, showsFavorites)
         showsBookmarks = read(.showsBookmarks, showsBookmarks)
         cardSize = read(.cardSize, cardSize)
+        quickLinks = read(.quickLinks, quickLinks)
         showsWidgets = read(.showsWidgets, showsWidgets)
         // Tanınmayan bir widget öbürlerini götürmesin.
         if let raw = try? c.decodeIfPresent([String].self, forKey: .widgets) { widgets = raw.compactMap(WidgetKind.init) }
@@ -42,6 +44,20 @@ struct StartDesign: Codable, Equatable {
     }
 
     static let palette = ["#101014", "#1E293B", "#1E3A5F", "#14463C", "#4A2545", "#5B2B1F", "#F5F1E8", "#DCE8F2", "#E3EDDD", "#F4DDDD"]
+}
+
+/// Yeni sekmenin sağ üstündeki kısa bağlantılar.
+enum QuickLink: String, Codable, CaseIterable, Identifiable {
+    case gmail, drive, meet
+    var id: Self { self }
+    var name: String { switch self { case .gmail: "Gmail"; case .drive: "Drive"; case .meet: "Meet" } }
+    var url: URL {
+        switch self {
+        case .gmail: URL(string: "https://mail.google.com/")!
+        case .drive: URL(string: "https://drive.google.com/")!
+        case .meet: URL(string: "https://meet.google.com/")!
+        }
+    }
 }
 
 @Observable
@@ -75,6 +91,11 @@ struct StartToggles: View {
         Toggle("Favori kartları", isOn: $start.design.showsFavorites)
         Toggle("Yer işareti kartları", isOn: $start.design.showsBookmarks)
         Toggle("Çalışan yerel sunucular", isOn: $settings.values.showsLocalServers)
+        ForEach(QuickLink.allCases) { link in
+            Toggle("\(link.name) bağlantısı", isOn: Binding { start.design.quickLinks.contains(link) } set: { on in
+                if on { start.design.quickLinks.insert(link) } else { start.design.quickLinks.remove(link) }
+            })
+        }
     }
 }
 

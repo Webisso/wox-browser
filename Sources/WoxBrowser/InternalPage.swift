@@ -123,7 +123,7 @@ struct MainMenuItems: View {
         Button("Geçmiş", systemImage: "clock") { browser.show(.history) }
         Button("İndirilenler", systemImage: "arrow.down.circle") { browser.show(.downloads) }
         Menu("Yer İşaretleri", systemImage: "star") {
-            Button("Sayfayı Adını Seçerek Ekle…") { BookmarkEditor.addPage(of: browser) }.disabled(tab.url == nil || tab.internalPage != nil)
+            Button("Sayfayı Ekle…") { BookmarkEditor.addPage(of: browser) }.disabled(tab.url == nil || tab.internalPage != nil)
             Button("Yeni Klasör…") { BookmarkEditor.newFolder(in: browser.bookmarks) }
             Button("İçe Aktar…") { BookmarkImporter.run(into: browser) }
             Button("Dışa Aktar…") { BookmarkImporter.export(from: browser) }.disabled(browser.bookmarks.items.isEmpty)

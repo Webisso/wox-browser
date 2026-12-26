@@ -107,10 +107,18 @@ private struct GeneralSettings: View {
             } header: { Text("Reklam engelleme") } footer: {
                 Text("Yaygın reklam ve izleme ağlarını kapsar. Bir site bozulursa Araçlar menüsünden yalnızca o sitede kapat.")
             }
-            Section("Arama") {
+            Section {
                 Picker("Arama motoru", selection: $settings.values.searchEngine) {
                     ForEach(SearchEngine.allCases) { Text($0.name).tag($0) }
                 }
+                Toggle("Yazarken arama önerileri göster", isOn: $settings.values.showsSearchSuggestions)
+            } header: { Text("Arama") } footer: {
+                Text("Öneriler için adres çubuğuna yazdığın aramalar seçtiğin arama motoruna gönderilir. Kapalıyken yalnızca geçmişin ve yer işaretlerin önerilir.")
+            }
+            Section {
+                Toggle("Otomatik düzeltme ve tamamlama", isOn: $settings.values.correctsTyping)
+            } header: { Text("Yazma") } footer: {
+                Text("Kapalıyken yazdığın metin kendiliğinden değişmez. Açıkken Sistem Ayarları › Klavye'deki seçimlerin geçerli olur.")
             }
         }
     }

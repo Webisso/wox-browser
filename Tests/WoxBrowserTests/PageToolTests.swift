@@ -109,7 +109,7 @@ import Testing
     /// Adres çubuğu odaktayken başlangıç sayfasından açılan adres de görünmeli.
     @Test func addressFollowsPage() async throws {
         let b = Browser(); let win = host(b); defer { win.close() }
-        let field = try #require(find(AddressField.Field.self, in: win.contentView))
+        let field = try #require(addressBar(in: win.contentView))
         field.focusAndSelectAll()
         let site = try Site(["a.html": "<title>A</title>"])
         b.open(bookmark: site["a.html"])

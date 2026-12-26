@@ -200,22 +200,22 @@ struct StarMenu: View {
             let saved = browser.bookmarks.contains(url)
             Menu {
                 if saved {
+                    Button("Düzenle…") { BookmarkEditor.addPage(of: browser) }
                     Button("Yer İşaretini Sil") { browser.bookmarks.remove(url: url) }
                 } else {
-                    Button("Çubuğa Ekle") { browser.bookmarkActivePage() }
-                    Button("Adını Seçerek Ekle…") { BookmarkEditor.addPage(of: browser) }
+                    Button("Çubuğa Ekle…") { BookmarkEditor.addPage(of: browser) }
                     let folders = browser.bookmarks.folders
                     if !folders.isEmpty {
                         Menu("Klasöre Ekle") {
                             ForEach(folders) { f in
-                                Button(f.path) { browser.bookmarkActivePage(in: f.id) }
+                                Button(f.path) { BookmarkEditor.addPage(of: browser, to: f.id) }
                             }
                         }
                     }
                 }
                 if !browser.start.favorites.contains(url) {
                     Divider()
-                    Button("Yeni Sekme Favorilerine Ekle") { browser.start.favorites.add(.link(tab.displayTitle, url)) }
+                    Button("Yeni Sekme Favorilerine Ekle…") { BookmarkEditor.addPageToFavorites(of: browser) }
                 }
             } label: {
                 Image(systemName: saved ? "star.fill" : "star")

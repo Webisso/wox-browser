@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Testing
+import WebKit
 @testable import WoxBrowser
 
 /// macOS'un sürükleme sırasında pencereye verdiği bilgilerin yerine geçer.
@@ -16,6 +17,13 @@ private final class FakeDrag: NSObject, NSDraggingInfo {
         let item = NSPasteboardItem()
         item.setData(Data(id.uuidString.utf8), forType: NSPasteboard.PasteboardType(BookmarkDrag.type.identifier))
         draggingPasteboard.writeObjects([item])
+    }
+
+    /// Finder'dan sürüklenen dosyalar.
+    init(_ window: NSWindow, files: [URL]) {
+        self.window = window
+        draggingPasteboard.clearContents()
+        draggingPasteboard.writeObjects(files as [NSURL])
     }
 
     var draggingDestinationWindow: NSWindow? { window }
@@ -112,5 +120,31 @@ private final class FakeDrag: NSObject, NSDraggingInfo {
         #expect(s.items.map(\.title) == ["c", "a", "Klasör"])
         try await drop(c.id, of: s, at: row(2, 0.5), in: w, expecting: BookmarkTarget(parent: folder.id))
         #expect(s.items.map(\.title) == ["a", "Klasör"] && s.location(of: c.id)?.parent == folder.id)
+    }
+
+    /// Şeride bırakılan dosyalar sırayla yeni sekmelerde açılır; sayfa yerinde kalır.
+    @Test func filesOnTabStrip() async throws {
+        let site = try Site(["a.html": "<title>A</title>", "b.yaml": "b", "c.zip": "c"])
+        let b = Browser(); b.active.load(site["a.html"])
+        let w = host(b); defer { w.close() }
+        try await eventually("A") { b.active.title == "A" }
+        let root = w.contentView!, info = FakeDrag(w, files: [site["b.yaml"], site["c.zip"]])
+        defer { info.draggingPasteboard.releaseGlobally() }
+        // Hem sekmenin hem şeridin boş yerinin üstü
+        for x in [150.0, 700.0] {
+            info.draggingLocation = root.convert(NSPoint(x: x, y: root.isFlipped ? 19 : root.bounds.height - 19), to: nil)
+            func targets(_ v: NSView) -> [NSView] { v.subviews.reversed().flatMap(targets) + (v.registeredDraggedTypes.isEmpty ? [] : [v]) }
+            var over: NSView?
+            try await eventually("şerit dosyayı kabul etmeli") {
+                over = targets(root).first { !($0 is WKWebView) && $0.bounds.contains($0.convert(info.draggingLocation, from: nil)) && $0.draggingEntered(info) != [] }
+                return over != nil
+            }
+            let view = try #require(over)
+            #expect(view.prepareForDragOperation(info) && view.performDragOperation(info))
+            view.concludeDragOperation(info)
+            try await eventually("açıldı") { b.active.url?.lastPathComponent == "c.zip" }
+            #expect(b.tabs.map(\.displayTitle) == ["A", "b.yaml", "c.zip"])
+            b.close(b.tabs[2]); b.close(b.tabs[1])
+        }
     }
 }

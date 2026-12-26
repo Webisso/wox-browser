@@ -327,9 +327,37 @@ final class Browser {
         if settings.values.barPlaces.remove(place) == nil { settings.values.barPlaces.insert(place) }
     }
 
-    func bookmarkActivePage(in folder: Bookmark.ID? = nil) {
-        guard !isTemporary, let url = active.url, !bookmarks.contains(url) else { return }
-        bookmarks.add(.link(active.displayTitle, url), to: folder)
+    // MARK: İndirmeler
+
+    /// Sağ üstte kısa süre görünen indirme bildirimleri, en yenisi önde.
+    private(set) var notices: [DownloadItem] = []
+
+    func startDownload(_ download: WKDownload) { watch(downloads.start(download)) }
+
+    func retry(_ item: DownloadItem) {
+        Task { if let new = await downloads.retry(item, using: active.webView ?? helperWebView) { watch(new) } }
+    }
+
+    /// Bildirim başlayınca görünür; uzun indirmede kaybolsa da bitince geri gelir.
+    private func watch(_ item: DownloadItem) {
+        item.onEnd = { [weak self, weak item] in
+            guard let self, let item else { return }
+            if item.record.state == .cancelled { hideNotice(item) } else { showNotice(item) }
+        }
+        showNotice(item)
+    }
+
+    private func showNotice(_ item: DownloadItem) {
+        if !notices.contains(where: { $0 === item }) { notices = Array(([item] + notices).prefix(3)) }
+    }
+
+    func hideNotice(_ item: DownloadItem) { notices.removeAll { $0 === item } }
+
+    /// Gösterebildiğimiz dosyalar sekmede, arşiv ve kurulum dosyaları kendi uygulamasında açılır.
+    func open(download item: DownloadItem) {
+        guard item.record.state == .finished, item.fileExists, let file = item.record.file else { return }
+        guard LocalFile.opensInTab(file) else { NSWorkspace.shared.open(file); return }
+        if let open = tabs.first(where: { $0.url == file }) { select(open) } else { newTab(url: file) }
     }
 
     /// Açık sayfa yokken indirme başlatmak için.
@@ -412,6 +440,9 @@ final class Browser {
     // MARK: Adres çubuğu
 
     func focusAddress() { addressFocusRequest += 1 }
+
+    /// Adres çubuğunun altındaki öneriler.
+    @ObservationIgnored let suggester = AddressSuggester()
 
     func open(address text: String) {
         guard let url = AddressParser.url(for: text, engine: settings.values.searchEngine) else { return }

@@ -13,9 +13,11 @@ struct WoxBrowserApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let manager = ProfileManager(root: AppFolder.url)
+    private var correctsTyping: Bool?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         applyTheme()
+        applyTyping()
         manager.followPageSettings()
         manager.openInitialWindows()
         Task { await manager.removeLeftoverStores() }
@@ -34,6 +36,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) { manager.saveSessions() }
+
+    /// Otomatik düzeltme ayarı; açık sayfalarda da hemen değişir.
+    private func applyTyping() {
+        let on = withObservationTracking { manager.settings.values.correctsTyping } onChange: { [weak self] in
+            Task { @MainActor in self?.applyTyping() }
+        }
+        // Ayarların başka bir alanı değişince de haber gelir.
+        guard on != correctsTyping else { return }
+        correctsTyping = on
+        TypingAid.apply(on, to: manager.openBrowsers.flatMap { $0.browser.tabs.compactMap(\.webView) })
+    }
 
     /// Temayı uygular ve ayar değişince yeniden çağrılır.
     private func applyTheme() {

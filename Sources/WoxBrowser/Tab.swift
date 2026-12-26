@@ -17,6 +17,8 @@ final class Tab: Identifiable {
     let id = UUID()
     private(set) var webView: WKWebView?
     private(set) var page: PageBox?
+    /// WebKit yerine Hızlı Bakış ile gösterilen dosya.
+    private(set) var previewFile: URL?
     /// Ekran boyutu görünümünde seçili boyutlar; boşsa normal görünüm.
     private(set) var devices: [Device] = []
     /// İlk boyut asıl sayfadır, kalanların her biri için bir ayna vardır.
@@ -49,17 +51,20 @@ final class Tab: Identifiable {
         self.title = title
     }
 
-    var isSleeping: Bool { webView == nil && url != nil && internalPage == nil }
+    var isSleeping: Bool { webView == nil && url != nil && internalPage == nil && previewFile == nil }
     var internalPage: InternalPage? { InternalPage(url) }
 
     var displayTitle: String {
         if !title.isEmpty { return title }
+        if let url, url.isFileURL { return url.lastPathComponent }
         return url?.host(percentEncoded: false) ?? url?.absoluteString ?? "Yeni Sekme"
     }
 
     // MARK: Gezinme
 
     func load(_ url: URL) {
+        let wasOwnPage = internalPage != nil || previewFile != nil
+        previewFile = nil
         if let page = InternalPage(url) {
             discardWebView()
             devices = []
@@ -69,7 +74,17 @@ final class Tab: Identifiable {
             updateSecurity()
             return
         }
-        if internalPage != nil { title = "" }
+        if wasOwnPage { title = "" }
+        if url.isFileURL, LocalFile.kind(url) == .preview {
+            discardWebView()
+            devices = []
+            failure = nil
+            previewFile = url
+            self.url = url
+            title = url.lastPathComponent
+            updateSecurity()
+            return
+        }
         self.url = url
         if PageProblem.isBlockedPort(url) { return portBlocked(url) }
         failure = nil
@@ -77,11 +92,7 @@ final class Tab: Identifiable {
             guard let browser else { return }
             attach(WebEngine.makeWebView(configuration: browser.configuration))
         }
-        if url.isFileURL {
-            webView?.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
-        } else {
-            webView?.load(URLRequest(url: url))
-        }
+        if let webView { Self.open(url, in: webView) }
         syncMirrors()
     }
 
@@ -90,6 +101,7 @@ final class Tab: Identifiable {
         if webView == nil, let url {
             skipsNextVisit = internalPage == nil      // uyanma yeni bir ziyaret değildir
             load(url)
+            if webView == nil { skipsNextVisit = false }
         }
     }
 
@@ -98,13 +110,20 @@ final class Tab: Identifiable {
         if case .http = failure?.problem { return nil }      // hata veren sayfa zaten yüklendi
         return failure == nil ? nil : webView?.url
     }
-    var canGoBack: Bool { historyBack || pageUnderFailure != nil }
+    /// WebKit bizim verdiğimiz metni geçmişine yazmaz; "geri" altındaki sayfaya dönsün.
+    private var pageUnderText: URL? {
+        guard let url, url.isFileURL, let item = webView?.backForwardList.currentItem?.url, item != url else { return nil }
+        return item
+    }
+    var canGoBack: Bool { historyBack || pageUnderFailure != nil || pageUnderText != nil }
     var canGoForward: Bool { historyForward }
 
     func goBack() {
         if let page = pageUnderFailure {
             failure = nil
             url = page
+        } else if let page = pageUnderText {
+            load(page)
         } else {
             leaveHTTPError()
             webView?.goBack()
@@ -122,6 +141,8 @@ final class Tab: Identifiable {
     func reload() {
         if let failed = failure?.url {
             load(failed)
+        } else if let url, url.isFileURL, LocalFile.kind(url) != .web {
+            load(url)      // dosyanın son hali okunur
         } else if webView?.url != nil {
             webView?.reload()
             mirrors.forEach { $0.webView.reload() }
@@ -189,13 +210,13 @@ final class Tab: Identifiable {
         }
         guard let url, url.scheme != "about" else { return }
         for m in mirrors where m.webView.url != url {
-            if url.isFileURL {
-                m.webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
-            } else {
-                m.webView.load(URLRequest(url: url))
-            }
+            Self.open(url, in: m.webView)
         }
         applyDarkPages()
+    }
+
+    private static func open(_ url: URL, in webView: WKWebView) {
+        if url.isFileURL { LocalFile.load(url, in: webView) } else { webView.load(URLRequest(url: url)) }
     }
 
     private func drop(_ mirror: Mirror) {

@@ -31,10 +31,8 @@ struct BrowserCommands: Commands {
             Button("Sekmeyi Kapat") { closeTab() }.keyboardShortcut("w")
         }
         CommandMenu("Yer İşaretleri") {
-            Button("Sayfayı Çubuğa Ekle") { browser?.bookmarkActivePage() }
+            Button("Sayfayı Ekle…") { if let browser { BookmarkEditor.addPage(of: browser) } }
                 .keyboardShortcut("d").disabled(tab?.url == nil || browser?.isTemporary == true)
-            Button("Sayfayı Adını Seçerek Ekle…") { if let browser { BookmarkEditor.addPage(of: browser) } }
-                .disabled(tab?.url == nil || tab?.internalPage != nil || browser?.isTemporary == true)
             Button("Yer İşareti Yöneticisi") { browser?.show(.bookmarks) }
                 .keyboardShortcut("b", modifiers: [.command, .option]).disabled(browser == nil || browser?.isTemporary == true)
             Button("Yeni Klasör…") { if let browser { BookmarkEditor.newFolder(in: browser.bookmarks) } }
