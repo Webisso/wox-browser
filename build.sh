@@ -16,8 +16,18 @@ if [[ "${1:-}" == test ]]; then
   # Yarıda kesilen tur da başarılı çıkış kodu verebiliyor; özet satırını arıyoruz.
   check() { tee /dev/stderr | grep -q "Test run with .* passed"; }
   swift test --scratch-path .build-test ${WOX_TEST_FLAGS:-} 2>&1 | check
-  WOX_DIALOG=1 swift test --scratch-path .build-test --skip-build --filter editorDialog 2>&1 | check
-  WOX_DIALOG=1 swift test --scratch-path .build-test --skip-build --filter draggingOutOpensWindow 2>&1 | check
+  # Pencereli testlerde kapanan pencere turu ara sıra yarıda kesiyor: yalnızca o zaman yinelenir, kalan test yinelenmez.
+  dialog() {
+    local out
+    for _ in 1 2 3 4 5 6 7 8; do
+      out=$(WOX_DIALOG=1 swift test --scratch-path .build-test --skip-build --filter "$1" 2>&1) || true
+      if grep -q "Test run with .* passed" <<<"$out"; then echo "✔ $1"; return 0; fi
+      if grep -q "✘" <<<"$out"; then break; fi
+    done
+    echo "$out"
+    return 1
+  }
+  for t in editorDialog addPageDialog draggingOutOpensWindow; do dialog "$t"; done
   exit
 fi
 
