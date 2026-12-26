@@ -30,6 +30,8 @@
 - **Pencere içinde pencere:** Videoyu küçük bir pencerede izlerken başka işine bak.
 - **Yer işaretleri:** Sürükleyerek sırala, klasöre koy. Chrome'dan ya da Safari'den aktarabilir, yöneticisinde arayıp düzenleyebilirsin.
 - **Sana göre yeni sekme:** Rengini, kartlarını ve favorilerini kendin seç.
+- **Öneriler:** Adres çubuğu yazarken geçmişinden, yer işaretlerinden ve arama motorundan önerir.
+- **Dosyalar:** Dosyayı sekme şeridine bırak, sekmede açılsın.
 - **Widget'lar:** Saat, hava durumu, döviz ve takvim; dörder çeşit, hepsi ayrı ayrı açılıp kapanır.
 
 **Claude ile sohbet** (sağ üstteki yıldızlar)
@@ -106,7 +108,7 @@ Kendin bakmak istersen **WoxBrowser › WoxBrowser Hakkında** penceresindeki **
 ## Sık sorulanlar
 
 **Verilerim nereye gidiyor?**
-Geçmişin, yer işaretlerin ve ayarların Mac'inde kalır; hesap açman gerekmez. Uygulama açılışta yeni sürüm için GitHub'a bakar. Alan adı sorgusunu ya da boş alan adı aramasını kullanırsan yazdığın ad, sonucu veren servislere gönderilir. Hava durumu widget'ı açıksa aradığın şehrin adı ve seçtiğinin konumu Open-Meteo'ya gönderilir, döviz widget'ı açıksa kurlar Merkez Bankası'ndan indirilir. Claude sohbetinde yazdıkların Anthropic'e gider; açık sayfaların gönderilmez. API anahtarın macOS Anahtar Zinciri'nde durur.
+Geçmişin, yer işaretlerin ve ayarların Mac'inde kalır; hesap açman gerekmez. Uygulama açılışta yeni sürüm için GitHub'a bakar. Adres çubuğuna yazdığın aramalar, öneri getirmek için seçtiğin arama motoruna gönderilir; bunu Ayarlar › Genel'den kapatabilirsin, geçici pencerede hiç gönderilmez. Alan adı sorgusunu ya da boş alan adı aramasını kullanırsan yazdığın ad, sonucu veren servislere gönderilir. Hava durumu widget'ı açıksa aradığın şehrin adı ve seçtiğinin konumu Open-Meteo'ya gönderilir, döviz widget'ı açıksa kurlar Merkez Bankası'ndan indirilir. Claude sohbetinde yazdıkların Anthropic'e gider; açık sayfaların gönderilmez. API anahtarın macOS Anahtar Zinciri'nde durur.
 
 **Chrome eklentileri çalışır mı?**
 Hayır. En çok aranan araçlar içinde geliyor.

@@ -96,6 +96,9 @@ Bir adım tutmazsa eski sürüme dokunulmaz. Uygulama Developer ID ile imzalı o
 | `CommandPalette.swift` | ⌘K paleti |
 | `HistoryStore.swift` | Gezinme geçmişi (SQLite) |
 | `Downloads.swift`, `DownloadViews.swift` | İndirmeler ve listesi |
+| `AddressField.swift`, `AddressSuggestions.swift` | Adres çubuğu ve altındaki öneriler |
+| `LocalFile.swift` | Yerel dosyaların sekmede gösterimi (WebKit, düz metin ya da Hızlı Bakış) ve şeride bırakma |
+| `TypingAid.swift` | Otomatik düzeltme ayarı |
 | `LibraryView.swift`, `SiteStorage.swift` | Geçmiş, indirilenler, çerez ve yerel depo pencereleri |
 | `JSONViewer.swift` | JSON ağacı |
 | `ContentBlocker.swift` | Reklam ve izleyici engelleme kuralları |

@@ -2,6 +2,20 @@
 
 Bu dosyadaki her bölüm, o sürümün GitHub sayfasında ve uygulamadaki güncelleme penceresinde gösterilir.
 
+## 1.4.0
+
+### Yeni
+- Adres çubuğuna ve yeni sekmedeki arama kutusuna tıklayınca öneriler: geçmişin, yer işaretlerin ve arama motorunun önerileri. Ok tuşlarıyla gez, Return ile aç. Arama önerileri Ayarlar › Genel'den kapatılabilir
+- İndirme başlayınca ve bitince sayfanın sağ üstünde kayan bildirim; tıklayınca dosya açılır
+- Dosyayı Finder'dan sekme şeridine bırakınca yeni sekmede açılır: metin, JSON, PDF, resim, Office belgesi ve diğerleri
+- Yeni sekmenin sağ üstünde Gmail, Drive ve Meet bağlantıları; her biri tasarım kutusundan açılıp kapanır
+- Ayarlar › Genel › Yazma: otomatik düzeltme ve tamamlama
+
+### Değişenler
+- İndirilen dosyaya bir kez tıklamak yeter ve dosya yeni sekmede açılır. Arşiv ve kurulum dosyaları kendi uygulamasında açılır
+- Otomatik düzeltme artık kapalı gelir; yazdığın metin kendiliğinden değişmez
+- Yer işareti ya da favori eklerken ad penceresi sayfanın adıyla dolu açılır (⌘D). Zaten ekli sayfada aynı pencere düzenlemek için açılır
+
 ## 1.3.0
 
 ### Yeni
