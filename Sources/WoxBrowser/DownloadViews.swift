@@ -48,13 +48,21 @@ struct DownloadRow: View {
 
     var body: some View {
         HStack(spacing: isRoomy ? 18 : 10) {
-            Image(nsImage: item.icon).resizable().frame(width: isRoomy ? 40 : 28, height: isRoomy ? 40 : 28)
-            VStack(alignment: .leading, spacing: isRoomy ? 5 : 3) {
-                Text(item.record.name).font(.system(size: isRoomy ? 15 : 13)).lineLimit(1).truncationMode(.middle)
-                if item.isRunning { ProgressView(value: item.record.size > 0 ? item.fraction : nil).controlSize(.small) }
-                Text(item.status).font(.system(size: isRoomy ? 13 : 11)).foregroundStyle(.secondary).lineLimit(1)
+            HStack(spacing: isRoomy ? 18 : 10) {
+                Image(nsImage: item.icon).resizable().frame(width: isRoomy ? 40 : 28, height: isRoomy ? 40 : 28)
+                VStack(alignment: .leading, spacing: isRoomy ? 5 : 3) {
+                    Text(item.record.name).font(.system(size: isRoomy ? 15 : 13)).lineLimit(1).truncationMode(.middle)
+                    if item.isRunning { ProgressView(value: item.record.size > 0 ? item.fraction : nil).controlSize(.small) }
+                    Text(item.status).font(.system(size: isRoomy ? 13 : 11)).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 4)
             }
-            Spacer(minLength: 4)
+            .frame(maxHeight: .infinity)
+            .overlay {
+                if item.record.state == .finished, item.fileExists, let file = item.record.file {
+                    FileDragArea(file: file, icon: item.icon) { browser.open(download: item) }
+                }
+            }
             if item.isRunning {
                 IconButton("xmark", "İptal") { browser.downloads.cancel(item) }
             } else if item.fileExists, let file = item.record.file {
@@ -107,6 +115,7 @@ private struct DownloadNotice: View {
     let item: DownloadItem
     let browser: Browser
     @State private var hovering = false
+    @State private var dragging = false
 
     private var title: String {
         switch item.record.state {
@@ -117,23 +126,35 @@ private struct DownloadNotice: View {
         }
     }
 
+    private func open() {
+        browser.open(download: item)
+        browser.hideNotice(item)
+    }
+
     var body: some View {
         let state = item.record.state
         HStack(spacing: 12) {
-            Image(nsImage: item.icon).resizable().frame(width: 34, height: 34)
-                .overlay(alignment: .bottomTrailing) {
-                    if state != .running {
-                        Image(systemName: state == .finished ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                            .font(.system(size: 15)).foregroundStyle(.white, state == .finished ? .green : .red)
-                            .offset(x: 4, y: 3).transition(.scale.combined(with: .opacity))
+            HStack(spacing: 12) {
+                Image(nsImage: item.icon).resizable().frame(width: 34, height: 34)
+                    .overlay(alignment: .bottomTrailing) {
+                        if state != .running {
+                            Image(systemName: state == .finished ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                                .font(.system(size: 15)).foregroundStyle(.white, state == .finished ? .green : .red)
+                                .offset(x: 4, y: 3).transition(.scale.combined(with: .opacity))
+                        }
                     }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.record.name).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                    if item.isRunning { ProgressView(value: item.record.size > 0 ? item.fraction : nil).controlSize(.small) }
+                    Text("\(title) · \(item.status)").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).monospacedDigit()
                 }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.record.name).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
-                if item.isRunning { ProgressView(value: item.record.size > 0 ? item.fraction : nil).controlSize(.small) }
-                Text("\(title) · \(item.status)").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).monospacedDigit()
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .overlay {
+                if state == .finished, let file = item.record.file {
+                    FileDragArea(file: file, icon: item.icon, onClick: open) { dragging = $0 }
+                }
+            }
             if state == .finished, let file = item.record.file {
                 IconButton("magnifyingglass", "Finder'da Göster") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
             }
@@ -146,16 +167,14 @@ private struct DownloadNotice: View {
         .shadow(color: .black.opacity(0.2), radius: 14, y: 5)
         .contentShape(.rect)
         .onTapGesture {
-            guard state == .finished else { return }
-            browser.open(download: item)
-            browser.hideNotice(item)
+            if state == .finished { open() }
         }
         .onHover { hovering = $0 }
         .animation(.snappy, value: state)
-        .help(state == .finished ? "Açmak için tıkla" : "")
-        // Fare üstündeyken kapanmaz; durum değişince süre baştan başlar.
-        .task(id: "\(state)\(hovering)") {
-            guard !hovering, (try? await Task.sleep(for: .seconds(5))) != nil else { return }
+        .help(state == .finished ? "Açmak için tıkla, yüklemek için sayfaya sürükle" : "")
+        // Fare üstündeyken ve sürüklenirken kapanmaz; durum değişince süre baştan başlar.
+        .task(id: "\(state)\(hovering)\(dragging)") {
+            guard !hovering, !dragging, (try? await Task.sleep(for: .seconds(5))) != nil else { return }
             browser.hideNotice(item)
         }
     }

@@ -116,6 +116,7 @@ Bir adım tutmazsa eski sürüme dokunulmaz. 1.4.0 ve öncesi imzanın sahibine 
 | `CommandPalette.swift` | ⌘K paleti |
 | `HistoryStore.swift` | Gezinme geçmişi (SQLite) |
 | `Downloads.swift`, `DownloadViews.swift` | İndirmeler ve listesi |
+| `FileDrag.swift` | İndirilen dosyayı sayfaya, şeride ya da başka uygulamaya sürükleme |
 | `AddressField.swift`, `AddressSuggestions.swift` | Adres çubuğu ve altındaki öneriler |
 | `LocalFile.swift` | Yerel dosyaların sekmede gösterimi (WebKit, düz metin ya da Hızlı Bakış) ve şeride bırakma |
 | `TypingAid.swift` | Otomatik düzeltme ayarı |

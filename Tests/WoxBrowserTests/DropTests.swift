@@ -147,4 +147,53 @@ private final class FakeDrag: NSObject, NSDraggingInfo {
             b.close(b.tabs[2]); b.close(b.tabs[1])
         }
     }
+
+    /// Bildirimden çekilen indirme, sayfadaki yükleme alanına gerçek dosya olarak ulaşır; tıklama dosyayı açar.
+    @Test func downloadDragsIntoUploadField() async throws {
+        let site = try Site(["a.html": "<title>A</title><input type=file id=f style='position:fixed;left:0;top:0;width:100%;height:100%'>", "rapor.txt": "merhaba"])
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false; defer { w.close() }
+        var clicks = 0, states: [Bool] = [], dragged: NSDraggingItem?, source: FileDragSource?
+        let area = FileDragArea.Area(frame: NSRect(x: 0, y: 0, width: 200, height: 40))
+        area.actions = FileDragArea(file: site["rapor.txt"], icon: NSImage(), onClick: { clicks += 1 }, onDragging: { states.append($0) })
+        area.begin = { item, _, from in dragged = item; source = from }
+        func event(_ type: NSEvent.EventType, _ x: CGFloat) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: 10), modifierFlags: [], timestamp: 0, windowNumber: w.windowNumber,
+                               context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        area.mouseDown(with: event(.leftMouseDown, 10)); area.mouseDragged(with: event(.leftMouseDragged, 12)); area.mouseUp(with: event(.leftMouseUp, 12))
+        #expect(clicks == 1 && dragged == nil)                  // elin titremesi sürükleme sayılmaz
+        area.mouseDown(with: event(.leftMouseDown, 10)); area.mouseDragged(with: event(.leftMouseDragged, 40)); area.mouseUp(with: event(.leftMouseUp, 40))
+        #expect(clicks == 1 && states == [true])
+        let writer = try #require(dragged?.item as? NSPasteboardWriting)
+
+        let web = WebEngine.makeWebView(configuration: WebEngine.makeConfiguration(store: .nonPersistent()))
+        web.frame = w.contentView!.bounds
+        w.contentView!.addSubview(web)
+        web.loadFileURL(site["a.html"], allowingReadAccessTo: site.root)
+        try await eventually("sayfa") { web.title == "A" && !web.isLoading }
+        let info = FakeDrag(w, files: [])
+        defer { info.draggingPasteboard.releaseGlobally() }
+        info.draggingPasteboard.clearContents()
+        info.draggingPasteboard.writeObjects([writer])
+        info.draggingLocation = NSPoint(x: 200, y: 150)
+        // Önce düz yükleme alanı, sonra dosyayı kendi alan siteler (Google Görseller gibi).
+        for zone in [false, true] {
+            _ = try await web.callAsyncJavaScript("""
+                window.got = null;
+                if (zone) { document.ondragover = e => e.preventDefault(); document.ondrop = e => { e.preventDefault(); got = e.dataTransfer.files[0]; }; }
+                else f.onchange = () => got = f.files[0];
+                """, arguments: ["zone": zone], contentWorld: .page)
+            _ = web.draggingEntered(info)
+            try await eventually("sayfa kabul etmeli") { web.draggingUpdated(info) != [] }
+            #expect(web.prepareForDragOperation(info) && web.performDragOperation(info))
+            web.concludeDragOperation(info)
+            try await eventually("dosya geldi") {
+                let text = try await web.callAsyncJavaScript("return got ? got.name + ':' + await got.text() : ''", contentWorld: .page) as? String
+                return text?.hasPrefix("rapor.txt:") == true && text?.hasSuffix("merhaba") == true
+            }
+        }
+        source?.ended()
+        #expect(states == [true, false])
+    }
 }
