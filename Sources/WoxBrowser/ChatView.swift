@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Sayfayı ve sağında açılan Claude panelini yan yana yerleştirir.
+/// Sayfayı ve sağında açılan paneli (Claude, görsel, hız testi, SSH, sayfa hızı) yan yana yerleştirir.
 struct ChatSplit<Page: View>: View {
     @ViewBuilder let page: Page
     @Environment(Browser.self) private var browser
@@ -11,20 +11,30 @@ struct ChatSplit<Page: View>: View {
 
     var body: some View {
         GeometryReader { g in
-            let width = Self.width(dragged ?? browser.settings.values.chatWidth, in: g.size.width)
+            let isWide = browser.panel == .terminal || browser.panel == .pageSpeed
+            let width = Self.width(dragged ?? (isWide ? browser.settings.values.widePanelWidth : browser.settings.values.chatWidth), in: g.size.width)
             HStack(spacing: 0) {
                 page
-                if browser.showsChat {
+                if let panel = browser.panel {
                     Divider()
                         .overlay {
                             SplitHandle(onMove: { dragged = Self.width(width - $0, in: g.size.width) }, onEnd: {
-                                if let dragged { browser.settings.values.chatWidth = dragged }
+                                if let dragged { if isWide { browser.settings.values.widePanelWidth = dragged } else { browser.settings.values.chatWidth = dragged } }
                                 dragged = nil
                             })
                             .frame(width: 9)
                         }
                         .zIndex(1)
-                    ChatPanel().frame(width: width)
+                    Group {
+                        switch panel {
+                        case .chat: ChatPanel()
+                        case .images: ImagePanel()
+                        case .speed: SpeedPanel()
+                        case .terminal: TerminalPanel()
+                        case .pageSpeed: PageSpeedPanel()
+                        }
+                    }
+                    .frame(width: width)
                 }
             }
         }

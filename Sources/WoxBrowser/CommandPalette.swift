@@ -171,6 +171,7 @@ enum PaletteItems {
         }
         var list = [
             command("Yeni Sekme", "plus", "⌘N") { b.newTab() },
+            command("Kapanan Sekmeyi Yeniden Aç", "arrow.uturn.backward", "⇧⌘T") { m.reopenClosed() },
             command("Yeni Geçici Pencere", "eyeglasses", "⇧⌘N") { m.openTemporaryWindow() },
         ]
         list.append(command("Sekmeyi Yeni Gruba Ekle", "plus.rectangle.on.folder", "⌥⌘G") { b.startGroup(with: b.active) })
@@ -211,6 +212,10 @@ enum PaletteItems {
             command("Boş Alan Adı Bul (domain ara)", "globe") { b.show(.domains) },
             command("Claude ile Sohbet (paneli aç/kapat)", "sparkles", "⌥⌘A") { b.showsChat.toggle() },
             command("Yeni Claude Sohbeti Sekmesi", "sparkles") { b.showChat(b.chats.new().id) },
+            command("Görsel Üret ve Düzenle (paneli aç/kapat)", "photo", "⇧⌘A") { b.showsImages.toggle() },
+            command("Görsel Üret Sekmesi", "photo") { b.show(.images) },
+            command("İnternet Hız Testi (IP, yerel IP, gecikme)", "speedometer") { b.showsSpeed.toggle() },
+            command("Sayfa Hızı: Lighthouse (mobil, masaüstü)", "gauge.with.needle") { b.measurePage() },
             command("Çerez Yöneticisi", "circle.grid.2x2") { m.showLibrary(.cookies) },
             command("Yerel Depo (localStorage)", "externaldrive") { m.showLibrary(.storage) },
             command("Ayarlar", "gearshape", "⌘,") { m.showSettings() },

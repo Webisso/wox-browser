@@ -73,7 +73,7 @@ struct FolderColorMenu: View {
     let store: BookmarkStore
 
     var body: some View {
-        Menu("Renk") {
+        IconMenu("Renk") {
             ForEach(FolderColor.allCases) { c in
                 Button { store.setColor(folder.id, c) } label: {
                     Label { Text(folder.color == c ? "\(c.name) ✓" : c.name) } icon: { FolderColor.menuImage("circle.fill", c) }

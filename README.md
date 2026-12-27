@@ -31,6 +31,7 @@
 - **Yer işaretleri:** Sürükleyerek sırala, klasöre koy. Chrome'dan ya da Safari'den aktarabilir, yöneticisinde arayıp düzenleyebilirsin.
 - **Sana göre yeni sekme:** Rengini, kartlarını ve favorilerini kendin seç.
 - **Öneriler:** Adres çubuğu yazarken geçmişinden, yer işaretlerinden ve arama motorundan önerir.
+- **Varsayılan tarayıcı:** Ayarlar › Genel'den seç, başka uygulamalarda tıkladığın bağlantılar burada açılsın.
 - **Dosyalar:** Dosyayı sekme şeridine bırak, sekmede açılsın.
 - **Widget'lar:** Saat, hava durumu, döviz ve takvim; dörder çeşit, hepsi ayrı ayrı açılıp kapanır.
 
@@ -38,11 +39,25 @@
 - Sunucuyu bir kez ekle, sonra tek tıkla bağlan; terminal sekmede açılır.
 - Şifreyle ya da özel anahtar dosyasıyla giriş. İstersen bağlanınca bir komut çalışsın.
 - Her profilin sunucuları ayrıdır.
+- Terminali tam ekran sekmede ya da sayfanın yanındaki panelde aç; varsayılanı Ayarlar › Geliştirici'den seç.
 
 **Claude ile sohbet** (sağ üstteki yıldızlar)
 - Sayfanın yanında açılan panelde ya da ayrı sekmede sohbet et, modelini seç.
 - Kendi Claude API anahtarını kullanırsın: Ayarlar › Claude. İstersen her profile ayrı anahtar ver.
 - Eski sohbetlerin Mac'inde saklanır, arayıp devam edebilirsin.
+
+**Görsel üretme ve düzenleme** (sağ üstteki resim simgesi)
+- Nano Banana 2 ya da Seedream 5.5 ile yazıdan görsel üret veya eklediğin görseli düzenlet.
+- Çözünürlük, en boy oranı, saydam arka plan gibi model ayarlarının hepsi elinin altında. Tahmini ücreti üretmeden önce, gerçek ücreti sonuçla birlikte görürsün.
+- Öncesini ve sonrasını kaydırarak karşılaştır, beğendiğini indir ya da üzerinde çalışmaya devam et.
+- Kendi Wiro anahtarını kullanırsın: Ayarlar › Görsel AI. İstersen her profile ayrı anahtar ver.
+
+**İnternet hız testi** (sihirli değneğin solundaki gösterge)
+- İndirme, yükleme ve gecikmeyi yandaki panelde ölç, önceki testlerle karşılaştır.
+- Genel ve yerel IP, sağlayıcı, modem, DNS, VPN ve Wi-Fi bilgilerini gör, tıklayıp kopyala.
+
+**Sayfa hızı** (çekiç menüsü)
+- Yayındaki sitenin mobil ve masaüstü Lighthouse puanını yandaki panelde gör.
 
 **Elinin altındaki araçlar** (sağ üstteki sihirli değnek)
 - Reklam ve izleyici engelleme, sayfa karartma
@@ -93,10 +108,12 @@ Kendin bakmak istersen **WoxBrowser › WoxBrowser Hakkında** penceresindeki **
 |---|---|
 | ⌘K | Komut paleti: sekme, yer işareti veya komut ara |
 | ⌘N, ⌘W | Sekme aç, kapat |
+| ⇧⌘T | Son kapanan sekmeyi yeniden aç |
 | ⌘1 … ⌘8, ⌘9 | O sıradaki sekmeye, son sekmeye geç |
 | ⌘L | Adres çubuğuna git |
 | ⌘D | Sayfayı yer işaretlerine ekle |
 | ⌥⌘A | Claude panelini aç veya kapat |
+| ⇧⌘A | Görsel panelini aç veya kapat |
 | ⇧⌘N | Geçici pencere |
 | ⇧⌘S | Tüm sayfanın ekran görüntüsü |
 | ⌥⌘P | Videoyu pencere içinde pencere yap |
@@ -107,7 +124,7 @@ Kendin bakmak istersen **WoxBrowser › WoxBrowser Hakkında** penceresindeki **
 ## Sık sorulanlar
 
 **Verilerim nereye gidiyor?**
-Geçmişin, yer işaretlerin ve ayarların Mac'inde kalır; hesap açman gerekmez. Uygulama açılışta yeni sürüm için GitHub'a bakar. Adres çubuğuna yazdığın aramalar, öneri getirmek için seçtiğin arama motoruna gönderilir; bunu Ayarlar › Genel'den kapatabilirsin, geçici pencerede hiç gönderilmez. Alan adı sorgusunu ya da boş alan adı aramasını kullanırsan yazdığın ad, sonucu veren servislere gönderilir. Hava durumu widget'ı açıksa aradığın şehrin adı ve seçtiğinin konumu Open-Meteo'ya gönderilir, döviz widget'ı açıksa kurlar Merkez Bankası'ndan indirilir. Claude sohbetinde yazdıkların Anthropic'e gider; açık sayfaların gönderilmez. API anahtarın macOS Anahtar Zinciri'nde durur.
+Geçmişin, yer işaretlerin ve ayarların Mac'inde kalır; hesap açman gerekmez. Uygulama açılışta yeni sürüm için GitHub'a bakar. Adres çubuğuna yazdığın aramalar, öneri getirmek için seçtiğin arama motoruna gönderilir; bunu Ayarlar › Genel'den kapatabilirsin, geçici pencerede hiç gönderilmez. Alan adı sorgusunu ya da boş alan adı aramasını kullanırsan yazdığın ad, sonucu veren servislere gönderilir. Hava durumu widget'ı açıksa aradığın şehrin adı ve seçtiğinin konumu Open-Meteo'ya gönderilir, döviz widget'ı açıksa kurlar Merkez Bankası'ndan indirilir. Claude sohbetinde yazdıkların Anthropic'e gider; açık sayfaların gönderilmez. Görsel üretirken yazdığın istek ve eklediğin görseller Wiro'ya ve seçtiğin modelin sağlayıcısına gider; görsellerdeki konum gibi gizli bilgiler önce silinir. Hız testi panelini açınca bağlantı bilgilerin için Cloudflare'e, sağlayıcının adı için DNS sunucuna sorulur; ölçüm de Cloudflare ile yapılır. Sayfa hızını ölçtüğünde o sayfanın adresi Google PageSpeed Insights'a gönderilir. API anahtarların macOS Anahtar Zinciri'nde durur.
 
 **SSH bağlantısını ne kuruyor?**
 Mac'inin kendi `ssh` programı; `~/.ssh` ayarların ve bilinen sunucuların geçerlidir. Sunucu şifresi ya da anahtar parolası site şifrelerin gibi şifreli durur, istersen hiç kaydetmez, bağlanırken yazarsın. Anahtar dosyan kopyalanmaz, yalnızca yolu saklanır. Sunucu adresi, kullanıcı adı ve başlangıç komutu dosyada okunabilir durur; komuta şifre yazma. PuTTY (.ppk) anahtarını önce OpenSSH biçimine çevirmen gerekir.

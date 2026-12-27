@@ -31,6 +31,7 @@ final class TerminalView: NSView, NSTextInputClient {
     init(screen: TerminalScreen) {
         self.screen = screen
         super.init(frame: NSRect(x: 0, y: 0, width: 800, height: 480))
+        clipsToBounds = true      // yan paneldeyken başlığın üstünü boyamasın
         measure()
         setAccessibilityElement(true)
         setAccessibilityRole(.textArea)

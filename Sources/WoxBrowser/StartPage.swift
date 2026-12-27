@@ -149,7 +149,7 @@ struct StartPage: View {
 
     @ViewBuilder private func tile(_ b: Bookmark, _ size: StartDesign.CardSize) -> some View {
         if let children = b.children {
-            Menu { BookmarkMenu(items: children) } label: {
+            IconMenu { BookmarkMenu(items: children) } label: {
                 TileLabel(title: b.displayName, size: size) {
                     Image(systemName: "folder.fill").font(.system(size: size.side * 0.46))
                         .foregroundStyle(b.color.map { AnyShapeStyle($0.color) } ?? AnyShapeStyle(.secondary))

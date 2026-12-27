@@ -35,10 +35,13 @@ struct BookmarkBar: View {
             .frame(width: g.size.width, height: g.size.height)
             .contentShape(.rect)
             .contextMenu {
-                Button("Yeni Klasör…") { BookmarkEditor.newFolder(in: browser.bookmarks) }
-                Divider()
-                BarStylePicker(settings: browser.settings)
-                BarPlaceMenu(settings: browser.settings)
+                Group {
+                    Button("Yeni Klasör…", systemImage: "folder.badge.plus") { BookmarkEditor.newFolder(in: browser.bookmarks) }
+                    Divider()
+                    BarStylePicker(settings: browser.settings)
+                    BarPlaceMenu(settings: browser.settings)
+                }
+                .labelStyle(.titleAndIcon)
             }
         }
         .frame(height: 30)
@@ -141,32 +144,49 @@ private struct BarLabel: View {
 /// Çubuğun ikon/metin seçimi.
 struct BarStylePicker: View {
     @Bindable var settings: AppSettings
+    /// Ayarlar sayfasında ikonsuz.
+    var hasIcons = true
+
+    @ViewBuilder private func option(_ title: String, _ symbol: String) -> some View {
+        if hasIcons { Label(title, systemImage: symbol) } else { Text(title) }
+    }
 
     var body: some View {
-        Picker("Yer İşareti Görünümü", selection: $settings.values.barStyle) {
-            Text("İkon ve metin").tag(Preferences.BarStyle.both)
-            Text("Yalnızca ikon").tag(Preferences.BarStyle.icon)
-            Text("Yalnızca metin").tag(Preferences.BarStyle.text)
-        }
+        Picker(selection: $settings.values.barStyle) {
+            option("İkon ve metin", "list.bullet.rectangle").tag(Preferences.BarStyle.both)
+            option("Yalnızca ikon", "square.grid.2x2").tag(Preferences.BarStyle.icon)
+            option("Yalnızca metin", "textformat").tag(Preferences.BarStyle.text)
+        } label: { option("Yer İşareti Görünümü", "paintbrush") }
     }
 }
 
 /// Çubuğun nerede görüneceği.
 struct BarPlaceToggles: View {
     @Bindable var settings: AppSettings
+    var hasIcons = true
+
+    private func symbol(_ p: Preferences.BarPlace) -> String {
+        switch p {
+        case .newTab: "plus.square"
+        case .search: "magnifyingglass"
+        case .sites: "globe"
+        }
+    }
 
     var body: some View {
         ForEach(Preferences.BarPlace.allCases) { place in
-            Toggle(place.name, isOn: Binding { settings.values.barPlaces.contains(place) } set: { on in
+            Toggle(isOn: Binding { settings.values.barPlaces.contains(place) } set: { on in
                 if on { settings.values.barPlaces.insert(place) } else { settings.values.barPlaces.remove(place) }
-            })
+            }) {
+                if hasIcons { Label(place.name, systemImage: symbol(place)) } else { Text(place.name) }
+            }
         }
     }
 }
 
 struct BarPlaceMenu: View {
     let settings: AppSettings
-    var body: some View { Menu("Çubuğu Göster") { BarPlaceToggles(settings: settings) } }
+    var body: some View { IconMenu("Çubuğu Göster", systemImage: "menubar.rectangle") { BarPlaceToggles(settings: settings) } }
 }
 
 /// Klasörün içeriği; alt klasörler iç içe menü olur.
@@ -178,7 +198,7 @@ struct BookmarkMenu: View {
         if items.isEmpty { Text("(Boş)") }
         ForEach(items) { b in
             if let children = b.children {
-                Menu { BookmarkMenu(items: children) } label: {
+                IconMenu { BookmarkMenu(items: children) } label: {
                     Label { Text(short(b.displayName)) } icon: { FolderColor.menuImage(b.color == nil ? "folder" : "folder.fill", b.color) }
                 }
             } else if let url = b.url {
@@ -198,24 +218,24 @@ struct StarMenu: View {
         let tab = browser.active
         if let url = tab.url {
             let saved = browser.bookmarks.contains(url)
-            Menu {
+            IconMenu {
                 if saved {
-                    Button("Düzenle…") { BookmarkEditor.addPage(of: browser) }
-                    Button("Yer İşaretini Sil") { browser.bookmarks.remove(url: url) }
+                    Button("Düzenle…", systemImage: "pencil") { BookmarkEditor.addPage(of: browser) }
+                    Button("Yer İşaretini Sil", systemImage: "trash") { browser.bookmarks.remove(url: url) }
                 } else {
-                    Button("Çubuğa Ekle…") { BookmarkEditor.addPage(of: browser) }
+                    Button("Çubuğa Ekle…", systemImage: "star") { BookmarkEditor.addPage(of: browser) }
                     let folders = browser.bookmarks.folders
                     if !folders.isEmpty {
-                        Menu("Klasöre Ekle") {
+                        IconMenu("Klasöre Ekle", systemImage: "folder.badge.plus") {
                             ForEach(folders) { f in
-                                Button(f.path) { BookmarkEditor.addPage(of: browser, to: f.id) }
+                                Button(f.path, systemImage: "folder") { BookmarkEditor.addPage(of: browser, to: f.id) }
                             }
                         }
                     }
                 }
                 if !browser.start.favorites.contains(url) {
                     Divider()
-                    Button("Yeni Sekme Favorilerine Ekle…") { BookmarkEditor.addPageToFavorites(of: browser) }
+                    Button("Yeni Sekme Favorilerine Ekle…", systemImage: "heart") { BookmarkEditor.addPageToFavorites(of: browser) }
                 }
             } label: {
                 Image(systemName: saved ? "star.fill" : "star")

@@ -32,9 +32,32 @@ final class Browser {
     let start: StartStore
     @ObservationIgnored let configuration: WKWebViewConfiguration
     var showsPalette = false
-    /// Sayfanın sağında açılan Claude paneli.
-    var showsChat = false
+    /// Sayfanın sağında açılan panel; aynı anda yalnızca biri görünür.
+    enum SidePanel { case chat, images, speed, terminal, pageSpeed }
+    var panel: SidePanel?
+    var showsChat: Bool { get { panel == .chat } set { show(.chat, newValue) } }
+    var showsImages: Bool { get { panel == .images } set { show(.images, newValue) } }
+    var showsSpeed: Bool { get { panel == .speed } set { show(.speed, newValue) } }
+    private func show(_ p: SidePanel, _ on: Bool) {
+        guard on else { return panel == p ? panel = nil : () }
+        guard panel != p else { return }
+        // Yeniden açılan panel temiz başlar; öncekiler geçmiş listesindedir.
+        if p == .chat { chats.startFresh() } else if p == .images { images.startFresh() }
+        panel = p
+    }
+    /// Yan paneldeki SSH bağlantısı; sekmelerde görünmez, panel kapalıyken de sürer.
+    private(set) var sideTerminal: Tab?
+    @ObservationIgnored let pageSpeed = PageSpeed()
+
+    /// Lighthouse panelini bulunulan sayfanın adresiyle açar; ölçüm düğmeye basınca başlar.
+    func measurePage() {
+        pageSpeed.reset(active.internalPage == nil ? active.url : nil)
+        panel = .pageSpeed
+    }
     let chats: ChatStore
+    let images: ImageStore
+    /// Profilin son kapanan sekmeleri.
+    let closed: ClosedTabs
     /// Kilide tıklayınca açılan bağlantı ve sertifika penceresi.
     var showsSiteInfo = false
     @ObservationIgnored private var lookups: [String: DomainLookup] = [:]
@@ -59,7 +82,7 @@ final class Browser {
     init(sessionFile: JSONFile<Session>? = nil, bookmarks: BookmarkStore = BookmarkStore(),
          favicons: FaviconStore = FaviconStore(), settings: AppSettings = AppSettings(), isTemporary: Bool = false,
          history: HistoryStore = HistoryStore(), downloads: DownloadStore? = nil,
-         zooms: ZoomStore = ZoomStore(), start: StartStore = StartStore(), chats: ChatStore? = nil, passwords: PasswordStore? = nil, ssh: SSHStore = SSHStore(),
+         zooms: ZoomStore = ZoomStore(), start: StartStore = StartStore(), chats: ChatStore? = nil, images: ImageStore? = nil, closed: ClosedTabs = ClosedTabs(), passwords: PasswordStore? = nil, ssh: SSHStore = SSHStore(),
          configuration: WKWebViewConfiguration = WebEngine.makeConfiguration(store: .nonPersistent()), adopting tab: Tab? = nil) {
         self.bookmarks = bookmarks
         self.favicons = favicons
@@ -73,6 +96,8 @@ final class Browser {
         self.zooms = zooms
         self.start = start
         self.chats = chats ?? ChatStore(settings: settings)
+        self.closed = closed
+        self.images = images ?? ImageStore(settings: settings)
         self.sessionFile = sessionFile
         let saved = tab == nil && settings.values.launch == .restore ? sessionFile?.load() : nil
         var restored = saved?.tabs.map { Tab(url: $0.url, title: $0.title) } ?? [tab].compactMap(\.self)
@@ -96,7 +121,7 @@ final class Browser {
     /// Aynı profilin yeni penceresi; `tab` verilirse onu alır, yoksa `sessionFile`'daki sekmeleri açar.
     func sibling(sessionFile: JSONFile<Session>?, adopting tab: Tab? = nil) -> Browser {
         Browser(sessionFile: sessionFile, bookmarks: bookmarks, favicons: favicons, settings: settings, isTemporary: isTemporary,
-                history: history, downloads: downloads, zooms: zooms, start: start, chats: chats,
+                history: history, downloads: downloads, zooms: zooms, start: start, chats: chats, images: images, closed: closed,
                 passwords: passwords, ssh: ssh, configuration: configuration, adopting: tab)
     }
 
@@ -153,6 +178,13 @@ final class Browser {
         return tab
     }
 
+    /// Boş yeni sekmedeyse orada, değilse grupların dışında yeni sekmede açar.
+    func openFromOutside(_ url: URL) {
+        if active.url != nil || active.webView != nil { insert(Tab(), select: true, inGroup: false) }
+        active.load(url)
+        DispatchQueue.main.async { self.focusPage() }
+    }
+
     /// Geçmiş, indirilenler gibi sayfalar: açıksa o sekmeye geçer, boş sekmedeyse onu kullanır.
     func show(_ page: InternalPage) {
         if let open = tabs.first(where: { $0.internalPage == page && InternalPage.sshID($0.url) == nil }) { return select(open) }
@@ -164,8 +196,26 @@ final class Browser {
     }
 
     /// Sunucuya bağlanır. Açık bir bağlantısı varsa o sekmeye geçer; `another` her zaman yeni oturum açar.
-    func connect(to server: SSHServer, another: Bool = false) {
-        if !another, let open = tabs.first(where: { $0.terminal?.server.id == server.id && $0.terminal?.isLive == true }) { return select(open) }
+    /// `place` verilmezse ayardaki yerde açılır.
+    func connect(to server: SSHServer, another: Bool = false, in place: Preferences.SSHPlace? = nil) {
+        func isOpen(_ t: Tab) -> Bool { t.terminal?.server.id == server.id && t.terminal?.isLive == true }
+        if !another {
+            if let side = sideTerminal, isOpen(side) { return place == .tab ? moveSideTerminalToTab() : (panel = .terminal) }
+            if let open = tabs.first(where: isOpen) {
+                guard place == .panel else { return select(open) }
+                parkSideTerminal()
+                release(open)
+                return showBeside(open)
+            }
+        }
+        if place ?? settings.values.sshPlace == .panel {
+            parkSideTerminal()
+            let tab = Tab()
+            tab.browser = self
+            tab.load(InternalPage.sshURL(server.id))
+            tab.openTerminal()?.start()
+            return showBeside(tab)
+        }
         let url = InternalPage.sshURL(server.id)
         let tab: Tab
         if (active.url == nil && active.webView == nil) || (active.internalPage == .ssh && active.terminal == nil) { tab = active } else {
@@ -177,12 +227,41 @@ final class Browser {
         if tab.id != activeID { select(tab) }
     }
 
+    private func showBeside(_ tab: Tab) {
+        tab.browser = self
+        sideTerminal = tab
+        panel = .terminal
+    }
+
+    /// Panele başka bağlantı gelirken açık olan kesilmez, sekmeye geçer.
+    private func parkSideTerminal() {
+        guard let old = sideTerminal else { return }
+        sideTerminal = nil
+        if old.terminal?.isLive == true { insert(old, select: false, inGroup: false) } else { old.terminal?.end() }
+    }
+
+    func moveSideTerminalToTab() {
+        guard let tab = takeSideTerminal() else { return }
+        insert(tab, select: true, inGroup: false)
+    }
+
+    /// Paneldeki bağlantıyı kesmeden bırakır; başka pencere alabilir.
+    func takeSideTerminal() -> Tab? {
+        defer { sideTerminal = nil; if panel == .terminal { panel = nil } }
+        return sideTerminal
+    }
+
+    func closeSideTerminal() {
+        guard ProfileManager.confirmDisconnecting(sideTerminal?.terminal?.state == .connected ? 1 : 0) else { return }
+        takeSideTerminal()?.terminal?.end()
+    }
+
     /// Kullanıcı sekmeyi kapatmak istedi; açık SSH bağlantısı varsa önce sorar.
     func closeAsking(_ tab: Tab) {
         if ProfileManager.confirmDisconnecting(tab.terminal?.state == .connected ? 1 : 0) { close(tab) }
     }
 
-    var liveTerminals: Int { tabs.count { $0.terminal?.state == .connected } }
+    var liveTerminals: Int { (tabs + [sideTerminal].compactMap(\.self)).count { $0.terminal?.state == .connected } }
 
     /// Sohbeti sekmede açar; zaten açıksa o sekmeye geçer.
     func showChat(_ id: Conversation.ID) {
@@ -246,8 +325,22 @@ final class Browser {
         sessionChanged()
     }
 
-    func close(_ tab: Tab) {
+    /// Kapanan sekmeleri verilen sıralara yerleştirir; kalkmış gruplar geri gelir.
+    func put(_ list: [(tab: Tab, index: Int, group: TabGroup?)]) {
+        for (tab, index, group) in list {
+            if let group {
+                if !groups.contains(where: { $0.id == group.id }) { groups.append(group) }
+                tab.groupID = group.id
+            }
+            tabs.insert(tab, at: min(index, tabs.count))
+        }
+        tidyGroups()
+    }
+
+    /// `remembers`: ⇧⌘T ile geri açılabilsin.
+    func close(_ tab: Tab, remembers: Bool = true) {
         guard let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
+        if remembers { remember([tab]) }
         if tabs.count == 1 { newTab() }
         remove(tab, at: index)
         tab.terminal?.end()
@@ -330,7 +423,9 @@ final class Browser {
         if isLast {
             downloads.cancelAll()
             chats.stopAll()
+            if isTemporary || !saving { images.close() }
         }
+        sideTerminal?.terminal?.end()
         for tab in tabs { tab.terminal?.end(); tab.discardWebView() }
     }
 
@@ -365,6 +460,10 @@ final class Browser {
     private(set) var notices: [DownloadItem] = []
 
     func startDownload(_ download: WKDownload) { watch(downloads.start(download)) }
+
+    func save(_ data: Data, as name: String) {
+        Task { if let item = await downloads.save(data, as: name) { showNotice(item) } }
+    }
 
     func retry(_ item: DownloadItem) {
         Task { if let new = await downloads.retry(item, using: active.webView ?? helperWebView) { watch(new) } }

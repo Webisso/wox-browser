@@ -38,6 +38,8 @@ enum SearchEngine: String, Codable, CaseIterable, Identifiable {
 struct Preferences: Codable, Equatable {
     enum Launch: String, Codable { case restore, newTab }
     enum NewTab: String, Codable { case start, blank, custom }
+    /// SSH bağlantısının açıldığı yer.
+    enum SSHPlace: String, Codable { case tab, panel }
     enum Theme: String, Codable { case system, light, dark }
     enum BarStyle: String, Codable { case both, icon, text }
     /// Yer işareti çubuğunun görünebildiği yerler.
@@ -88,6 +90,12 @@ struct Preferences: Codable, Equatable {
     /// Yeni sohbetlerin modeli; son seçilen hatırlanır.
     var chatModel = ClaudeModel.standard.id
     var chatWidth = 380.0
+    /// Terminal ve sayfa hızı panelinin genişliği.
+    var widePanelWidth = 560.0
+    var sshPlace = SSHPlace.tab
+    /// Görsel panelinde son seçilen model ve her modelin ayarları.
+    var imageModel = ImageModel.nanoBanana.id
+    var imageOptions: [String: [String: String]] = [:]
     /// Kullanıcının atladığı sürüm; açılışta bir daha sorulmaz.
     var skippedVersion = ""
     /// 0: süresiz
@@ -132,6 +140,10 @@ struct Preferences: Codable, Equatable {
         skippedVersion = read(.skippedVersion, skippedVersion)
         chatModel = read(.chatModel, chatModel)
         chatWidth = read(.chatWidth, chatWidth)
+        widePanelWidth = read(.widePanelWidth, widePanelWidth)
+        sshPlace = read(.sshPlace, sshPlace)
+        imageModel = read(.imageModel, imageModel)
+        imageOptions = read(.imageOptions, imageOptions)
         historyDays = read(.historyDays, historyDays)
         showsEnvironment = read(.showsEnvironment, showsEnvironment)
         environments = read(.environments, environments)

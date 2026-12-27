@@ -49,7 +49,11 @@ final class Tab: Identifiable {
     @ObservationIgnored private var observers: [NSKeyValueObservation] = []
     @ObservationIgnored private var delegate: TabDelegate?
 
-    init(url: URL? = nil, title: String = "") {
+    /// Geri açılan sekmenin WebKit durumu; ilk yüklenişte kullanılır.
+    @ObservationIgnored private var pendingState: Any?
+
+    init(url: URL? = nil, title: String = "", state: Any? = nil) {
+        pendingState = state
         self.url = url
         self.title = title
         assist.tab = self
@@ -68,6 +72,7 @@ final class Tab: Identifiable {
 
     func load(_ url: URL) {
         let wasOwnPage = internalPage != nil || previewFile != nil
+        pendingState = nil
         previewFile = nil
         if let old = terminal, InternalPage.sshID(url) != old.server.id {
             old.end()
@@ -120,9 +125,26 @@ final class Tab: Identifiable {
     func wake() {
         if webView == nil, let url {
             skipsNextVisit = internalPage == nil      // uyanma yeni bir ziyaret değildir
-            load(url)
+            if !restoreState() { load(url) }
             if webView == nil { skipsNextVisit = false }
         }
+    }
+
+    /// Sekme kapanırken saklanan geri/ileri geçmişi. Yalnızca web sayfaları için.
+    var savedState: Any? {
+        guard let webView else { return pendingState }
+        return failure == nil && ["http", "https"].contains(webView.url?.scheme) && webView.url == url ? webView.interactionState : nil
+    }
+
+    private func restoreState() -> Bool {
+        guard let state = pendingState, let browser else { return false }
+        pendingState = nil
+        let w = WebEngine.makeWebView(configuration: browser.configuration)
+        attach(w)
+        w.interactionState = state
+        if w.backForwardList.currentItem != nil { return true }
+        discardWebView()
+        return false
     }
 
     /// Hata ekranındayken "geri", hatadan önceki sayfaya döner.

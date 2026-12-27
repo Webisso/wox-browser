@@ -211,6 +211,11 @@ final class ChatStore {
 
     var panel: Conversation? { panelID.map(conversation) }
     func showInPanel(_ id: Conversation.ID) { panelID = id }
+    /// Panel yeniden açılınca boş sohbet gelir; süren yanıt ve gönderilmemiş yazı bırakılmaz.
+    func startFresh() {
+        guard let c = panel, !c.isEmpty, !c.isResponding, c.draft.isEmpty else { return }
+        panelID = new().id
+    }
 
     fileprivate func save(_ c: Conversation) {
         guard !c.isEmpty else { return }

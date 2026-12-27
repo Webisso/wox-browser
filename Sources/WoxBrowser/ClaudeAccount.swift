@@ -14,9 +14,9 @@ nonisolated struct KeychainVault: KeyVault {
     private let service: String
 
     /// Deneme klasörleriyle (`-dataDir`) açılan kopyalar gerçek anahtara dokunmasın.
-    init(root: URL) {
+    init(root: URL, name: String = "Claude API") {
         let isMain = root.standardizedFileURL == URL.applicationSupportDirectory.appending(path: "WoxBrowser").standardizedFileURL
-        service = isMain ? "WoxBrowser Claude API" : "WoxBrowser Claude API (\(root.standardizedFileURL.path.replacing(/[^A-Za-z0-9\/._-]/, with: "_")))"
+        service = isMain ? "WoxBrowser \(name)" : "WoxBrowser \(name) (\(root.standardizedFileURL.path.replacing(/[^A-Za-z0-9\/._-]/, with: "_")))"
     }
 
     func read(_ account: String) async -> String? {
@@ -27,7 +27,7 @@ nonisolated struct KeychainVault: KeyVault {
 
     func write(_ key: String?, _ account: String) async throws {
         if let key {
-            guard ClaudeAccount.isPlausible(key) else { throw ClaudeError(.key, "Anahtarda beklenmeyen karakterler var.") }
+            guard key.wholeMatch(of: /[A-Za-z0-9_\-.+\/=:]{8,700}/) != nil else { throw ClaudeError(.key, "Anahtarda beklenmeyen karakterler var.") }
             // Anahtar komut satırında değil girdide gider; çalışan işlemler listesinde görünmez.
             _ = try await run(["-i"], input: "add-generic-password -U -s \"\(service)\" -a \"\(account)\" -w \"\(key)\"\n")
         } else {

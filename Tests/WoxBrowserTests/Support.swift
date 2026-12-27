@@ -1,4 +1,5 @@
 import AppKit
+import Network
 import SwiftUI
 import Testing
 @testable import WoxBrowser
@@ -26,6 +27,32 @@ struct Site {
         }
     }
     subscript(name: String) -> URL { root.appending(path: name) }
+}
+
+/// Bu Mac'te http üzerinden sabit sayfalar veren küçük sunucu.
+final class PageServer {
+    private let listener: NWListener
+    private let pages: [String: String]
+
+    init(_ pages: [String: String]) async throws {
+        self.pages = pages
+        listener = try NWListener(using: .tcp, on: .any)
+        listener.newConnectionHandler = { c in
+            c.start(queue: .main)
+            c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { data, _, _, _ in
+                MainActor.assumeIsolated {
+                    let path = String(decoding: data ?? Data(), as: UTF8.self).split(separator: " ")[safe: 1].map(String.init) ?? ""
+                    let body = Data("<meta charset=utf-8>\(self.pages[path] ?? "")".utf8)
+                    let head = "HTTP/1.1 \(self.pages[path] == nil ? 404 : 200) X\r\nContent-Type: text/html\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+                    c.send(content: Data(head.utf8) + body, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+                }
+            }
+        }
+        listener.start(queue: .main)
+        try await eventually("sayfa sunucusu") { (self.listener.port?.rawValue ?? 0) != 0 }
+    }
+    deinit { listener.cancel() }
+    subscript(path: String) -> URL { URL(string: "http://127.0.0.1:\(listener.port!.rawValue)\(path)")! }
 }
 
 /// Gerçek arayüzü ekranda göstermeden bir pencereye yerleştirir.

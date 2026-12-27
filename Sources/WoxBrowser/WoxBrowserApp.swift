@@ -14,6 +14,8 @@ struct WoxBrowserApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let manager = ProfileManager(root: AppFolder.url)
     private var correctsTyping: Bool?
+    /// Bağlantı uygulamayı açtırdıysa pencerelerden önce gelir; nil: pencereler hazır.
+    private var waiting: [URL]? = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         applyTheme()
@@ -21,8 +23,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         manager.followPageSettings()
         manager.passwordLock.followScreen()
         manager.openInitialWindows()
+        let urls = waiting ?? []
+        waiting = nil
+        manager.openFromOutside(urls)
         Task { await manager.removeLeftoverStores() }
         Task { await manager.askForUpdateAtLaunch() }
+    }
+
+    /// Başka uygulamalarda tıklanan bağlantılar ve "Birlikte Aç" ile gelen dosyalar.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        if waiting != nil { waiting! += urls } else { manager.openFromOutside(urls) }
     }
 
     func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows visible: Bool) -> Bool {

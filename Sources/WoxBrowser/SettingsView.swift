@@ -2,7 +2,7 @@ import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
     case general = "Genel", appearance = "Görünüm", widgets = "Widget'lar", tabs = "Sekmeler", bookmarks = "Yer İşaretleri", profiles = "Profiller",
-         claude = "Claude", developer = "Geliştirici"
+         claude = "Claude", wiro = "Görsel AI", developer = "Geliştirici"
     var id: Self { self }
 
     var symbol: String {
@@ -14,6 +14,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .bookmarks: "star"
         case .profiles: "person.2"
         case .claude: "sparkles"
+        case .wiro: "photo"
         case .developer: "hammer"
         }
     }
@@ -40,6 +41,7 @@ struct SettingsView: View {
                 case .bookmarks: BookmarkSettings()
                 case .profiles: ProfileSettings()
                 case .claude: ClaudeSettings()
+                case .wiro: WiroSettings()
                 case .developer: DeveloperSettings(settings: settings)
                 }
             }
@@ -64,6 +66,7 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             Section("Açılış") {
+                DefaultBrowserRow()
                 Picker("Uygulama açılınca", selection: $settings.values.launch) {
                     Text("Kaldığım sekmeler gelsin").tag(Preferences.Launch.restore)
                     Text("Yeni sekme açılsın").tag(Preferences.Launch.newTab)
@@ -165,8 +168,8 @@ private struct AppearanceSettings: View {
                 Text("Seçmeyi, kopyalamayı ve sağ tıklamayı engelleyen sitelerde engeli kaldırır. Tek bir site için Araçlar menüsünü kullan; bazı çevrimiçi belge düzenleyiciler her sitede açıkken aksayabilir.")
             }
             Section("Yer işareti çubuğu") {
-                BarPlaceToggles(settings: settings)
-                BarStylePicker(settings: settings).disabled(settings.values.barPlaces.isEmpty)
+                BarPlaceToggles(settings: settings, hasIcons: false)
+                BarStylePicker(settings: settings, hasIcons: false).disabled(settings.values.barPlaces.isEmpty)
             }
             if let browser = manager.current, !browser.isTemporary {
                 Section {
@@ -217,6 +220,12 @@ private struct DeveloperSettings: View {
             Section("Başlangıç sayfası") {
                 Toggle("Çalışan yerel sunucuları göster", isOn: $settings.values.showsLocalServers)
             }
+            Section {
+                Picker("Bağlantılar", selection: $settings.values.sshPlace) {
+                    Text("Sekmede, tam ekran").tag(Preferences.SSHPlace.tab)
+                    Text("Sayfanın yanındaki panelde").tag(Preferences.SSHPlace.panel)
+                }
+            } header: { Text("SSH") } footer: { Text("Sunucuya sağ tıklayıp o seferlik diğer yerde de açabilirsin.") }
             Section("Sayfalar") {
                 Toggle("JSON sayfalarını düzenli göster", isOn: $settings.values.formatsJSON)
             }
@@ -297,7 +306,7 @@ struct BookmarkList: View {
             }
             Text(b.displayName).foregroundStyle(b.title.isEmpty ? .secondary : .primary).lineLimit(1)
             Spacer()
-            Menu {
+            IconMenu {
                 if b.isFolder { FolderColorMenu(folder: b, store: store) }
                 Button(b.isFolder ? "Yeniden Adlandır…" : "Düzenle…") { BookmarkEditor.edit(b, in: store) }
                 BookmarkMoveMenu(item: b, store: store)

@@ -100,6 +100,7 @@ Bir adım tutmazsa eski sürüme dokunulmaz. 1.4.0 ve öncesi imzanın sahibine 
 | `TerminalScreen.swift`, `TerminalView.swift` | Terminal: xterm dizilerini işleyen ekran; çizim, klavye, fare, seçim |
 | `PseudoTerminal.swift`, `SSHSession.swift` | Sanal terminalde `/usr/bin/ssh`; soruların ve şifrenin `SSH_ASKPASS` ile iletilmesi |
 | `SSHStore.swift`, `SSHViews.swift` | Profil başına `ssh.json`; araç çubuğu listesi, `wox://ssh`, terminal sekmesi |
+| `DefaultBrowser.swift` | Varsayılan tarayıcı olma; bağlantılar `ProfileManager.openFromOutside` ile açılır |
 | `Passkeys.swift` | Apple izni yokken passkey desteğini sayfalardan gizler |
 | `Tab.swift` | Tek sekme: yükleme, uyutma kararı |
 | `TabDelegate.swift` | WebKit olayları, yeni pencere, sayfa uyarıları |
@@ -123,6 +124,7 @@ Bir adım tutmazsa eski sürüme dokunulmaz. 1.4.0 ve öncesi imzanın sahibine 
 | `PageTools.swift`, `PageOverlay.swift`, `Screenshot.swift`, `FormFiller.swift` | Araçlar menüsü |
 | `InternalPage.swift` | Sekmede açılan kendi sayfalarımız ve ayarlar menüsü |
 | `Support/ikon/` | Logonun çizimi; değişince `olustur.sh` çalıştırılır |
+| `ClosedTabs.swift` | Son kapanan sekme, grup ve pencereler (⇧⌘T); yalnızca bellekte |
 | `TabGroups.swift` | Sekme grupları: kurallar, şerit yerleşimi, başlık ve menüler |
 | `ErrorPage.swift` | Açılamayan sayfaların açıklamalı ekranı |
 | `SiteSecurity.swift` | Kilit, sertifika okuma ve site bilgisi penceresi |
@@ -138,6 +140,13 @@ Bir adım tutmazsa eski sürüme dokunulmaz. 1.4.0 ve öncesi imzanın sahibine 
 | `ClaudeAPI.swift` | Claude API istemcisi: modeller ve akışlı yanıt |
 | `ClaudeAccount.swift`, `ClaudeSettings.swift` | API anahtarları (Anahtar Zinciri) ve ayarları |
 | `ChatStore.swift`, `ChatView.swift`, `Markdown.swift` | Sohbetler, yan panel, `wox://sohbet` ve biçimli metin |
+| `MainMenu.swift` | Dişli menüsü ve içindeki − %100 + satırı |
+| `PageSpeed.swift` | Sayfa hızı paneli: PageSpeed Insights (Lighthouse) |
+| `IconMenu.swift` | Simgeleri görünen menüler (macOS 27 simgeleri kendiliğinden gizler) |
+| `SpeedTest.swift`, `NetworkInfo.swift`, `SpeedView.swift` | Hız testi paneli: Cloudflare ile ölçüm, IP ve yerel ağ bilgileri |
+| `WiroModels.swift` | Görsel modelleri, ayarları ve liste fiyatları; modelin `https://wiro.ai/models/<yol>/llms-full.txt` şemasıyla aynı olmalı |
+| `WiroAPI.swift`, `WiroAccount.swift`, `WiroSettings.swift` | Wiro istemcisi (imzalı istek, iş takibi, güncel fiyat), anahtarları ve ayarları |
+| `ImageStore.swift`, `ImageView.swift` | Profil başına `gorseller/`; yan panel, `wox://gorsel` ve önce/sonra karşılaştırması |
 | `AboutView.swift` | Hakkında penceresi |
 | `Updater.swift`, `UpdateView.swift` | Uygulama içi güncelleme ve pencereleri |
 | `scripts/`, `.github/`, `Casks/` | Sürüm çıkarma, otomasyon ve Homebrew tarifi |

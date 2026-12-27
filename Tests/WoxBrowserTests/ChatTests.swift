@@ -46,7 +46,8 @@ private final class FakeClaude {
                 guard body.count >= Int(headers["content-length"] ?? "0")! else { return self.receive(c, all) }
                 let json = (try? JSONSerialization.jsonObject(with: body) as? [String: any Sendable]) ?? [:]
                 let r = Request(path: String(lines[0].split(separator: " ")[1]), headers: headers, json: json)
-                self.requests.append(r)
+                // Yan süreçteki testlerin yerel sunucu araması da buraya uğrayabilir.
+                if r.path.hasPrefix("/v1/") { self.requests.append(r) }
                 Task { await self.answer(r, c) }
             }
         }
@@ -142,6 +143,11 @@ private let goodKey = "sk-ant-dogru-1234567890"
         #expect(c.isResponding && c.draft.isEmpty && c.title == "Selam Claude")
         try await eventually("yanıt") { !c.isResponding }
         #expect(c.messages.map(\.text) == ["Selam Claude\nikinci satır", "Merhaba **dünya**"] && c.error == nil && c.messages[1].note == nil)
+
+        // Panel yeniden açılınca boş sohbet gelir, eskisi listede kalır.
+        store.showInPanel(c.id)
+        store.startFresh()
+        #expect(store.panelID != c.id && store.panel?.isEmpty == true && store.list.contains { $0.id == c.id })
 
         let r = try #require(server.requests.last)
         #expect(r.path == "/v1/messages" && r.headers["x-api-key"] == goodKey && r.headers["anthropic-version"] == "2026-10-21")

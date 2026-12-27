@@ -18,6 +18,43 @@ import Testing
         return (m.current!, NSApp.windows.first { !before.contains(ObjectIdentifier($0)) && m.isBrowserWindow($0) }!)
     }
 
+    /// Dışarıdan gelen bağlantı: boş sekmeyi kullanır, doluysa yeni sekme açar, geçici pencereye gitmez.
+    @Test func opensLinksFromOtherApps() async throws {
+        let site = try Site(["a.html": "<title>A</title>", "b.html": "<title>B</title>"]), m = ProfileManager(root: root)
+        m.openFromOutside([URL(string: "javascript:alert(1)")!, URL(string: "wox://sifreler")!])
+        #expect(m.openBrowsers.isEmpty)                          // yalnızca web ve dosya
+        let (secret, _) = start(m)
+        m.openFromOutside([site["a.html"]])
+        let b = try #require(m.current)
+        #expect(b !== secret && !b.isTemporary && b.tabs.count == 1 && secret.active.url == nil)
+        m.openFromOutside([site["b.html"]])
+        #expect(b.tabs.map(\.url) == [site["a.html"], site["b.html"]] && b.active === b.tabs[1])
+        try await eventually("yüklendi") { b.active.title == "B" }
+        m.closeCurrentWindow()
+    }
+
+    @Test func reopensTabsAndWindowsFromTheMenu() async throws {
+        let site = try Site(["a.html": "<title>A</title>", "b.html": "<title>B</title>"]), m = ProfileManager(root: root, vault: MemoryVault(), wiroVault: MemoryVault())
+        m.openFromOutside([site["a.html"], site["b.html"]])
+        let b = try #require(m.current)
+        b.close(b.active)
+        m.reopenClosed()
+        #expect(b.tabs.map(\.url) == [site["a.html"], site["b.html"]])
+
+        // Başka pencerede kapanan da aynı listededir; kapanan pencere kendi penceresinde döner.
+        let w = try #require(m.detach(b.active, from: b)), frame = w.frame
+        #expect(m.current !== b && m.current?.closed === b.closed)
+        w.close()
+        #expect(m.openBrowsers.count == 1)
+        m.reopenClosed()
+        #expect(m.openBrowsers.count == 2 && m.current !== b && m.current?.tabs.map(\.url) == [site["b.html"]] && b.closed.isEmpty)
+        #expect(NSApp.windows.contains { m.isBrowserWindow($0) && $0.isVisible && $0.frame == frame })
+        try await eventually("yüklendi") { m.current?.active.title == "B" }
+        m.reopenClosed()                                         // açılacak bir şey kalmadı
+        #expect(m.openBrowsers.count == 2)
+        for _ in 0..<2 { m.closeCurrentWindow() }
+    }
+
     @Test func detachKeepsPageAliveAndMergesBack() async throws {
         let site = try Site(["a.html": "<title>A</title>", "b.html": "<title>B</title>"])
         let m = ProfileManager(root: root), (b, w) = start(m)

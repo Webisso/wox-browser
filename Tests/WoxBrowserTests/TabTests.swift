@@ -18,6 +18,56 @@ import Testing
         #expect(b.tabs.count == 1 && b.active !== a && b.active.url == nil)
     }
 
+    @Test func reopensClosedTabsWithTheirHistory() async throws {
+        let site = try Site(["a.html": "<title>A</title>", "b.html": "<title>B</title>", "c.html": "<title>C</title>"])
+        let server = try await PageServer(["/bir": "<title>Bir</title>", "/iki": "<title>İki</title>"]), b = Browser()
+        b.active.load(site["a.html"])
+        let web = b.newTab(url: server["/bir"]), last = b.newTab(url: site["c.html"])
+        try await eventually("bir") { web.title == "Bir" && !web.isLoading && last.title == "C" }
+        web.load(server["/iki"])
+        try await eventually("iki") { web.title == "İki" && !web.isLoading && web.canGoBack }
+
+        b.close(web); b.close(last)
+        #expect(b.tabs.count == 1)
+        b.newTab(); b.close(b.active)                            // boş sekme hatırlanmaz
+        b.restore(try #require(b.closed.takeLast()))
+        #expect(b.active.url == site["c.html"])                  // en son kapanan önce gelir
+        b.restore(try #require(b.closed.takeLast()))
+        #expect(b.tabs.map(\.url) == [site["a.html"], server["/iki"], site["c.html"]] && b.active === b.tabs[1] && b.closed.isEmpty)
+        try await eventually("geri açıldı") { b.active.title == "İki" && b.active.canGoBack && !b.active.isLoading }
+        b.active.goBack()
+        try await eventually("önceki sayfa") { b.active.title == "Bir" }
+
+        // Son sekme kapanınca kalan boş sekmenin yerine geçer.
+        for t in b.tabs.dropFirst() { b.close(t) }
+        b.close(b.active)
+        b.restore(try #require(b.closed.takeLast()))
+        #expect(b.tabs.map(\.url) == [site["a.html"]])
+
+        b.close(b.active)
+        b.clearHistory()
+        #expect(b.closed.isEmpty)
+        let secret = Browser(isTemporary: true)
+        secret.newTab(url: site["a.html"])
+        secret.close(secret.active)
+        #expect(secret.closed.isEmpty)
+    }
+
+    @Test func reopensAClosedGroupTogether() throws {
+        let b = Browser(), pages = ["bir", "iki", "uc"].map { URL(string: "wox://sorgu/\($0).com")! }
+        b.active.load(pages[0])
+        let t = b.newTab(url: pages[1])
+        b.startGroup(with: t)
+        let id = try #require(t.groupID)
+        b.edit(id) { $0.name = "İş" }
+        b.newTab(url: pages[2])
+        let before = b.tabs.map(\.url)
+        b.closeGroup(id)
+        #expect(b.tabs.map(\.url) == [pages[0]] && b.groups.isEmpty && b.closed.entries.count == 1)
+        b.restore(try #require(b.closed.takeLast()))
+        #expect(b.tabs.map(\.url) == before && b.groups.map(\.name) == ["İş"] && b.tabs(in: id).count == 2)
+    }
+
     @Test func moveClampsAndNeighborsWrap() {
         let b = Browser(); let t0 = b.active; let t1 = b.newTab(); let t2 = b.newTab()
         b.place(t0, at: 99, in: nil); #expect(b.tabs.map(\.id) == [t1.id, t2.id, t0.id])

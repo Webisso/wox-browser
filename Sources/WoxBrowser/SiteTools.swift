@@ -16,6 +16,15 @@ enum SiteEnvironment: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    var symbol: String {
+        switch self {
+        case .production: "globe"
+        case .test: "testtube.2"
+        case .local: "laptopcomputer"
+        case .hidden: "eye.slash"
+        }
+    }
+
     var color: Color? {
         switch self {
         case .production: .red
@@ -110,37 +119,38 @@ struct DeveloperMenuItems: View {
     var body: some View {
         let tab = browser?.active
         let isWeb = ["http", "https"].contains(tab?.url?.scheme?.lowercased())
-        Button("Web Denetçisi") { if let w = tab?.webView { Inspector.toggle(for: w) } }
+        Button("Web Denetçisi", systemImage: "hammer") { if let w = tab?.webView { Inspector.toggle(for: w) } }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut("i", modifiers: [.command, .option]) : nil)
             .disabled(tab?.webView == nil)
-        Button("Önbelleksiz Yenile") { tab?.reloadIgnoringCache() }
+        Button("Önbelleksiz Yenile", systemImage: "arrow.clockwise") { tab?.reloadIgnoringCache() }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut("r", modifiers: [.command, .shift]) : nil)
             .disabled(tab?.url == nil)
-        Button("Ekran Boyutları") { tab?.setDevices(tab?.devices.isEmpty == true ? [.phone, .tablet, .laptop] : []) }
+        Button("Ekran Boyutları", systemImage: "macbook.and.iphone") { tab?.setDevices(tab?.devices.isEmpty == true ? [.phone, .tablet, .laptop] : []) }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut("r", modifiers: [.command, .option]) : nil)
             .disabled(tab?.webView == nil)
+        Button("Sayfa Hızı (Lighthouse)…", systemImage: "gauge.with.needle") { browser?.measurePage() }.disabled(browser == nil)
         Divider()
         Group {
-            Button("Bu Sitenin Önbelleğini Sil ve Yenile") { if let browser { SiteData.confirmAndDelete(.cache, in: browser) } }
-            Button("Bu Sitenin Çerezlerini Sil…") { if let browser { SiteData.confirmAndDelete(.cookies, in: browser) } }
-            Button("Bu Sitenin Bütün Verisini Sil…") { if let browser { SiteData.confirmAndDelete(.everything, in: browser) } }
+            Button("Bu Sitenin Önbelleğini Sil ve Yenile", systemImage: "arrow.triangle.2.circlepath") { if let browser { SiteData.confirmAndDelete(.cache, in: browser) } }
+            Button("Bu Sitenin Çerezlerini Sil…", systemImage: "circle.grid.2x2") { if let browser { SiteData.confirmAndDelete(.cookies, in: browser) } }
+            Button("Bu Sitenin Bütün Verisini Sil…", systemImage: "trash") { if let browser { SiteData.confirmAndDelete(.everything, in: browser) } }
         }
         .disabled(!isWeb)
         Divider()
         Group {
-            Button("Boş Alan Adı Bul") { browser?.show(.domains) }
-            Button("Alan Adı Sorgula") { browser?.lookUpActiveSite() }
+            Button("Boş Alan Adı Bul", systemImage: "magnifyingglass") { browser?.show(.domains) }
+            Button("Alan Adı Sorgula", systemImage: "network") { browser?.lookUpActiveSite() }
         }
         .disabled(browser == nil)
         if let browser, let key = SiteEnvironment.key(tab?.url), isWeb {
             let settings = browser.settings
-            Menu("Ortam: \(key)") {
+            IconMenu("Ortam: \(key)", systemImage: "server.rack") {
                 Picker("Ortam", selection: Binding<SiteEnvironment?>(
                     get: { settings.values.environments[key] },
                     set: { settings.values.environments[key] = $0 }
                 )) {
-                    Text("Otomatik").tag(SiteEnvironment?.none)
-                    ForEach(SiteEnvironment.allCases) { Text($0.name).tag(SiteEnvironment?.some($0)) }
+                    Label("Otomatik", systemImage: "wand.and.stars").tag(SiteEnvironment?.none)
+                    ForEach(SiteEnvironment.allCases) { Label($0.name, systemImage: $0.symbol).tag(SiteEnvironment?.some($0)) }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()

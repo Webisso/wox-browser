@@ -2,6 +2,25 @@
 
 Bu dosyadaki her bölüm, o sürümün GitHub sayfasında ve uygulamadaki güncelleme penceresinde gösterilir.
 
+## 1.5.1
+
+### Yeni
+- WoxBrowser'ı Mac'in varsayılan tarayıcısı yapabilirsin: Ayarlar › Genel › Varsayılan Yap. Mail, Mesajlar ve diğer uygulamalarda tıkladığın bağlantılar burada açılır
+- ⇧⌘T son kapanan sekmeyi eski yerinde, geri/ileri geçmişiyle yeniden açar; bastıkça öncekiler gelir. Kapanan sekme grupları ve pencereler de geri açılır
+- İnternet hız testi: sihirli değneğin solundaki göstergeye tıkla. İndirme, yükleme ve gecikmenin yanında genel IP, yerel IP, sağlayıcı, modem, DNS, VPN ve Wi-Fi bilgilerini de gösterir
+- SSH artık sayfanın yanındaki panelde de açılabilir. Varsayılan yeri Ayarlar › Geliştirici'den seç ya da sunucuya sağ tıkla
+- Çekiç menüsünde Sayfa Hızı: sitenin mobil ve masaüstü Lighthouse puanı
+- Yapay zekâ ile görsel üretme ve düzenleme: sağ üstteki resim simgesi ya da ⇧⌘A. Nano Banana 2 ve Seedream 5.5 arasında geçiş yapabilir, her modelin bütün ayarlarını değiştirebilirsin
+- Düzenlenecek ya da referans görselleri seç, sürükle veya panodan yapıştır. Öncesini ve sonrasını kaydırarak karşılaştır, sonucu indir ya da üzerinde çalışmaya devam et
+- Tahmini ücret üretmeden önce, hesaptan düşen gerçek ücret sonuçla birlikte yazar
+- Ayarlar › Görsel AI: Wiro API key ve secret key'ini dene ve kaydet, istersen profile özel anahtar gir
+
+### Değişenler
+- Üst çubuktaki ve menü çubuğundaki menülerin maddelerine simgeler eklendi
+- Dişli menüsünde yakınlaştırma tek satırda: − ve + ile menü kapanmadan ayarla
+- Claude paneli yeniden açılınca yeni sohbetle başlar; öncekiler geçmiş listesinde
+- Profil rozeti üst çubuğun en sağına taşındı
+
 ## 1.5.0
 
 ### Yeni

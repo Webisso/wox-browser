@@ -53,8 +53,11 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     @ObservationIgnored private var aboutWindow: NSWindow?
     @ObservationIgnored private var photos: [String: NSImage] = [:]
     let localServers = LocalServers()
+    /// Bağlantı bütün profillerde aynıdır.
+    let speed: SpeedTest
     let updater: Updater
     let claude: ClaudeAccount
+    let wiro: WiroAccount
     let widgets: WidgetData
     /// Şifrelerin kilidi bütün profillerde ortaktır; bir kez açmak yeter.
     let passwordLock: PasswordLock
@@ -68,12 +71,14 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     @ObservationIgnored private var libraryWindow: NSWindow?
     @ObservationIgnored private var libraryID: Profile.ID?
 
-    init(root: URL, vault: KeyVault? = nil, passwordKey: PasswordKey? = nil) {
+    init(root: URL, vault: KeyVault? = nil, wiroVault: KeyVault? = nil, passwordKey: PasswordKey? = nil) {
         self.root = root
         settings = AppSettings(file: JSONFile(url: root.appending(path: "ayarlar.json")))
         blocker = ContentBlocker(settings: settings)
         updater = Updater(settings: settings)
         claude = ClaudeAccount(vault: vault ?? KeychainVault(root: root))
+        wiro = WiroAccount(vault: wiroVault ?? KeychainVault(root: root, name: "Wiro API"))
+        speed = SpeedTest(file: JSONFile(url: root.appending(path: "hiz-testi.json")))
         widgets = WidgetData(file: root.appending(path: "widgetlar.json"))
         passwordLock = PasswordLock(key: passwordKey ?? ChipKey(file: root.appending(path: "sifre-anahtari")))
         file = JSONFile(url: root.appending(path: "profiller.json"))
@@ -134,7 +139,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         if let b = browsers[id] { return b }
         if temporary.contains(where: { $0.id == id }) {
             let b = Browser(settings: settings, isTemporary: true,     // depo yalnızca bellekte
-                            chats: ChatStore(account: claude, settings: settings), ssh: SSHStore(lock: passwordLock))
+                            chats: ChatStore(account: claude, settings: settings), images: ImageStore(account: wiro, settings: settings), ssh: SSHStore(lock: passwordLock))
             blocker.attach(b.configuration.userContentController)
             browsers[id] = b
             return b
@@ -153,6 +158,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             start: StartStore(file: JSONFile(url: dir.appending(path: "yeni-sekme.json")),
                               favorites: BookmarkStore(file: JSONFile(url: dir.appending(path: "favoriler.json")))),
             chats: ChatStore(folder: dir.appending(path: "sohbetler"), account: claude, profile: id, settings: settings),
+            images: ImageStore(folder: dir.appending(path: "gorseller"), account: wiro, profile: id, settings: settings),
             passwords: PasswordStore(file: dir.appending(path: "sifreler.json"), lock: passwordLock),
             ssh: SSHStore(file: dir.appending(path: "ssh.json"), lock: passwordLock),
             configuration: configuration
@@ -262,6 +268,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         }
 
         await claude.remove(for: id)
+        await wiro.remove(for: id)
 
         // İçerik hemen silinir; bu, depo kullanımdayken de çalışır.
         let store = Self.dataStore(id)
@@ -321,6 +328,18 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         w.makeKeyAndOrderFront(nil)
     }
 
+    /// Dışarıdan gelen bağlantılar son kullanılan pencerede açılır; geçici pencereye karışmaz.
+    func openFromOutside(_ urls: [URL]) {
+        let urls = urls.filter { ["http", "https", "file"].contains($0.scheme?.lowercased()) }
+        guard !urls.isEmpty else { return }
+        if current?.isTemporary != false {
+            if let open = windows.keys.first(where: { !isTemporary(owner($0)) }), let b = browsers[open] { show(b) } else { openWindow(profiles[0].id) }
+        } else if let b = current { show(b) }
+        guard let b = current else { return }
+        urls.forEach(b.openFromOutside)
+        NSApp.activate()
+    }
+
     func openWindow(_ id: Profile.ID) {
         guard profile(id) != nil else { return }
         if let w = windows[id] { return w.makeKeyAndOrderFront(nil) }
@@ -358,6 +377,22 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         w.center()
         if let other = windows.values.first { w.setFrameTopLeftPoint(NSPoint(x: other.frame.minX + 30, y: other.frame.maxY - 30)) }
         return w
+    }
+
+    /// ⇧⌘T: son kapanan sekmeyi öndeki pencerede, son kapanan pencereyi kendi penceresinde geri açar.
+    func reopenClosed() {
+        guard let browser = current, let id = currentWindow, let entry = browser.closed.takeLast() else { return }
+        guard let frame = entry.window else { return browser.restore(entry) }
+        let e = Extra(id: UUID(), profile: owner(id))
+        extras.append(e)
+        let b = browser.sibling(sessionFile: sessionFile(e), adopting: Tab())
+        b.restore(entry)
+        browsers[e.id] = b
+        let w = makeWindow(e.id, profile: e.profile, browser: b)
+        w.setFrame(frame, display: false)
+        show(w, as: e.id)
+        b.saveSession()
+        save()
     }
 
     // MARK: Sekmeyi pencereler arasında taşıma
@@ -417,6 +452,8 @@ final class ProfileManager: NSObject, NSWindowDelegate {
               p.y > target.frame.maxY - TabStrip.height else { return }
         let width = min(220, (target.frame.width - TabStrip.trafficLights - 68) / CGFloat(b.tabs.count))
         source.release(tab)
+        // Penceresi kapanacak; yandaki SSH bağlantısı da taşınır.
+        if let side = source.takeSideTerminal(), side.terminal?.isLive == true { b.take(side, at: b.tabs.count) }
         b.take(tab, at: Int(((p.x - target.frame.minX - TabStrip.trafficLights) / width).rounded()))
         target.makeKeyAndOrderFront(nil)
         // Fare olayı hâlâ bu pencerede işleniyor olabilir.
@@ -503,6 +540,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     /// Profilin başka penceresi varken biri kapandı: sekmeleri gider, öbürleri kalır.
     private func closed(_ id: UUID, of profile: Profile.ID, others: [Extra]) {
         let old = windows.removeValue(forKey: id)
+        if let b = browsers[id] { b.remember(b.tabs, window: old?.frame ?? .zero) }
         browsers.removeValue(forKey: id)?.shutDown(saving: false, isLast: false)
         if let e = extras.first(where: { $0.id == id }) {
             forget(e)

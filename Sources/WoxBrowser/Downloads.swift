@@ -89,6 +89,27 @@ final class DownloadStore: NSObject, WKDownloadDelegate {
         return item
     }
 
+    /// Uygulamanın ürettiği bir dosyayı indirilenlere yazar. Kullanıcı vazgeçerse nil.
+    func save(_ data: Data, as name: String) async -> DownloadItem? {
+        let folder = Self.folder(settings)
+        var target = Self.freeURL(for: Self.safeName(name), in: folder)
+        if settings.values.asksDownloadLocation {
+            let panel = NSSavePanel()
+            panel.directoryURL = folder
+            panel.nameFieldStringValue = target.lastPathComponent
+            guard await panel.begin() == .OK, let chosen = panel.url else { return nil }
+            target = chosen
+        }
+        let item = DownloadItem(.init(name: target.lastPathComponent, file: target, size: Int64(data.count), state: .finished))
+        do { try data.write(to: target, options: .atomic) } catch {
+            item.record.state = .failed
+            item.record.error = error.localizedDescription
+        }
+        items.insert(item, at: 0)
+        save()
+        return item
+    }
+
     /// Yeniden indirme; istek bu profilin çerezleriyle gider.
     func retry(_ item: DownloadItem, using webView: WKWebView) async -> DownloadItem? {
         guard let source = item.record.source, !item.isRunning else { return nil }

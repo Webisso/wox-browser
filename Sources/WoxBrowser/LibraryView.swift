@@ -76,9 +76,9 @@ struct HistoryPage: View {
         }
         .task(id: "\(query)|\(limit)|\(browser.history.revision)") { visits = browser.history.visits(matching: query, limit: limit) }
         .confirmationDialog("Geçmiş temizlensin mi?", isPresented: $isAsking) {
-            Button("Son 1 Saat") { browser.history.clear(since: .now - 3600) }
-            Button("Bugün") { browser.history.clear(since: Calendar.current.startOfDay(for: .now)) }
-            Button("Tümü", role: .destructive) { browser.history.clear() }
+            Button("Son 1 Saat") { browser.clearHistory(since: .now - 3600) }
+            Button("Bugün") { browser.clearHistory(since: Calendar.current.startOfDay(for: .now)) }
+            Button("Tümü", role: .destructive) { browser.clearHistory() }
             Button("Vazgeç", role: .cancel) {}
         } message: { Text("Yalnızca bu profilin geçmişi silinir. Geri alınamaz.") }
     }

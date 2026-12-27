@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Tarayıcının kendi sayfaları; web sayfası gibi sekmede açılır.
 enum InternalPage: String, CaseIterable {
-    case history = "gecmis", downloads = "indirilenler", lookup = "sorgu", chat = "sohbet", bookmarks = "yer-isaretleri", domains = "domain", passwords = "sifreler", ssh = "ssh"
+    case history = "gecmis", downloads = "indirilenler", lookup = "sorgu", chat = "sohbet", bookmarks = "yer-isaretleri", domains = "domain", passwords = "sifreler", ssh = "ssh", images = "gorsel"
 
     static let scheme = "wox"
 
@@ -59,6 +59,7 @@ enum InternalPage: String, CaseIterable {
         case .domains: "Boş Alan Adı Bul"
         case .passwords: "Şifreler"
         case .ssh: "SSH Sunucuları"
+        case .images: "Görsel Üret"
         }
     }
 
@@ -72,6 +73,7 @@ enum InternalPage: String, CaseIterable {
         case .domains: "globe"
         case .passwords: "key"
         case .ssh: "terminal"
+        case .images: "photo"
         }
     }
 }
@@ -98,6 +100,7 @@ struct InternalPageView: View {
 
     var body: some View {
         if page == .chat { ChatPage(tab: tab) }
+        else if page == .images { ImagePage() }
         else if let id = InternalPage.sshID(tab.url) { TerminalPage(tab: tab, serverID: id).id(tab.id) }
         else { framed }
     }
@@ -114,7 +117,7 @@ struct InternalPageView: View {
             case .passwords: PasswordsPage()
             case .ssh: SSHPage()
             case .domains: DomainSearchPage(tab: tab)
-            case .chat: EmptyView()
+            case .chat, .images: EmptyView()
             }
         }
         .controlSize(.large)
@@ -134,35 +137,33 @@ struct MainMenuItems: View {
         let tab = browser.active
         Button("Yeni Sekme", systemImage: "plus") { browser.newTab() }
         Button("Yeni Geçici Pencere", systemImage: "eyeglasses") { manager.openTemporaryWindow() }
-        Menu("Sekme Grupları", systemImage: "rectangle.on.rectangle") { TabGroupMenuItems(browser: browser) }
+        IconMenu("Sekme Grupları", systemImage: "rectangle.on.rectangle") { TabGroupMenuItems(browser: browser) }
         Divider()
         Button("Geçmiş", systemImage: "clock") { browser.show(.history) }
         Button("İndirilenler", systemImage: "arrow.down.circle") { browser.show(.downloads) }
-        Menu("Yer İşaretleri", systemImage: "star") {
-            Button("Sayfayı Ekle…") { BookmarkEditor.addPage(of: browser) }.disabled(tab.url == nil || tab.internalPage != nil)
-            Button("Yeni Klasör…") { BookmarkEditor.newFolder(in: browser.bookmarks) }
-            Button("İçe Aktar…") { BookmarkImporter.run(into: browser) }
-            Button("Dışa Aktar…") { BookmarkImporter.export(from: browser) }.disabled(browser.bookmarks.items.isEmpty)
+        IconMenu("Yer İşaretleri", systemImage: "star") {
+            Button("Sayfayı Ekle…", systemImage: "star") { BookmarkEditor.addPage(of: browser) }.disabled(tab.url == nil || tab.internalPage != nil)
+            Button("Yeni Klasör…", systemImage: "folder.badge.plus") { BookmarkEditor.newFolder(in: browser.bookmarks) }
+            Button("İçe Aktar…", systemImage: "square.and.arrow.down") { BookmarkImporter.run(into: browser) }
+            Button("Dışa Aktar…", systemImage: "square.and.arrow.up") { BookmarkImporter.export(from: browser) }.disabled(browser.bookmarks.items.isEmpty)
             Divider()
             BarPlaceMenu(settings: manager.settings)
             BarStylePicker(settings: manager.settings)
             Divider()
-            Button("Yer İşaretlerini Yönet…") { browser.show(.bookmarks) }
+            Button("Yer İşaretlerini Yönet…", systemImage: "list.bullet") { browser.show(.bookmarks) }
         }
         .disabled(browser.isTemporary)
         Button("Şifreler", systemImage: "key") { browser.show(.passwords) }.disabled(browser.isTemporary)
         Button("SSH Sunucuları", systemImage: "terminal") { browser.show(.ssh) }
         Button("Çerezler ve Site Verisi", systemImage: "circle.grid.2x2") { manager.showLibrary(.cookies) }
         Divider()
-        Menu("Yakınlaştırma: %\(Int((browser.zoom(for: tab.url) * 100).rounded()))", systemImage: "plus.magnifyingglass") {
-            Button("Yakınlaştır") { browser.zoom(1) }
-            Button("Uzaklaştır") { browser.zoom(-1) }
-            Button("Gerçek Boyut") { browser.zoom(0) }
-        }
-        .disabled(tab.webView == nil)
+        // Yerine − %100 + satırı konur.
+        Button(MainMenuButton.zoomTitle, systemImage: "plus.magnifyingglass") {}
         Button("Sayfada Bul…", systemImage: "text.magnifyingglass") { DispatchQueue.main.async { browser.startFind() } }
             .disabled(tab.webView == nil)
         Button(browser.showsChat ? "Claude Panelini Kapat" : "Claude ile Sohbet", systemImage: "sparkles") { browser.showsChat.toggle() }
+        Button(browser.showsImages ? "Görsel Panelini Kapat" : "Görsel Üret ve Düzenle", systemImage: "photo") { browser.showsImages.toggle() }
+        Button(browser.showsSpeed ? "Hız Testini Kapat" : "İnternet Hız Testi", systemImage: "speedometer") { browser.showsSpeed.toggle() }
         Button("Komut Paleti…", systemImage: "command") { browser.showsPalette = true }
         Button("Alan Adı Sorgula", systemImage: "network") { browser.lookUpActiveSite() }
         Divider()

@@ -13,34 +13,34 @@ struct PageToolsMenuItems: View {
         let url = browser?.active.url
         @Bindable var settings = manager.settings
         Group {
-            Button("Ekran Görüntüsü: Görünen Alan") { browser?.capture(.visible) }
-            Button("Ekran Görüntüsü: Tam Sayfa") { browser?.capture(.fullPage) }
+            Button("Ekran Görüntüsü: Görünen Alan", systemImage: "camera.viewfinder") { browser?.capture(.visible) }
+            Button("Ekran Görüntüsü: Tam Sayfa", systemImage: "arrow.up.and.down.text.horizontal") { browser?.capture(.fullPage) }
                 .keyboardShortcut(hasShortcuts ? KeyboardShortcut("s", modifiers: [.command, .shift]) : nil)
-            Button("Ekran Görüntüsü: Öğe Seç") { browser?.capture(.element) }
+            Button("Ekran Görüntüsü: Öğe Seç", systemImage: "cursorarrow.rays") { browser?.capture(.element) }
                 .keyboardShortcut(hasShortcuts ? KeyboardShortcut("s", modifiers: [.command, .option]) : nil)
-            Button("Videoyu Pencere İçinde Pencere Yap") { browser?.togglePictureInPicture() }
+            Button("Videoyu Pencere İçinde Pencere Yap", systemImage: "pip.enter") { browser?.togglePictureInPicture() }
                 .keyboardShortcut(hasShortcuts ? KeyboardShortcut("p", modifiers: [.command, .option]) : nil)
             Divider()
-            Button("Renk Seç") { browser?.pickColor() }
-            Button("Yazı Tipi Bilgisi") { browser?.showOverlay(.font) }
-            Button("Cetvel") { browser?.showOverlay(.ruler) }
-            Button("Formu Örnek Bilgilerle Doldur") { browser?.fillForm() }
+            Button("Renk Seç", systemImage: "eyedropper") { browser?.pickColor() }
+            Button("Yazı Tipi Bilgisi", systemImage: "textformat") { browser?.showOverlay(.font) }
+            Button("Cetvel", systemImage: "ruler") { browser?.showOverlay(.ruler) }
+            Button("Formu Örnek Bilgilerle Doldur", systemImage: "square.and.pencil") { browser?.fillForm() }
         }
         .disabled(browser?.active.webView == nil)
-        Button("Sayfanın QR Kodu…") { browser?.showQR() }.disabled(!["http", "https"].contains(url?.scheme?.lowercased()))
+        Button("Sayfanın QR Kodu…", systemImage: "qrcode") { browser?.showQR() }.disabled(!["http", "https"].contains(url?.scheme?.lowercased()))
         Divider()
         if let site = SiteEnvironment.key(url) {
-            Toggle("Kopyalamaya İzin Ver: \(site)", isOn: Binding { CopyUnlock.applies(to: url, settings.values) } set: { _ in browser?.toggleCopyUnlock() })
+            Toggle("Kopyalamaya İzin Ver: \(site)", systemImage: "doc.on.doc", isOn: Binding { CopyUnlock.applies(to: url, settings.values) } set: { _ in browser?.toggleCopyUnlock() })
                 .disabled(settings.values.unlocksCopyEverywhere)
         }
-        Toggle("Kopyalamaya Her Sitede İzin Ver", isOn: $settings.values.unlocksCopyEverywhere)
+        Toggle("Kopyalamaya Her Sitede İzin Ver", systemImage: "doc.on.doc.fill", isOn: $settings.values.unlocksCopyEverywhere)
         Divider()
-        Toggle("Reklam ve İzleyicileri Engelle", isOn: Binding(
+        Toggle("Reklam ve İzleyicileri Engelle", systemImage: "shield.lefthalf.filled", isOn: Binding(
             get: { settings.values.blocksAds },
             set: { on in change { $0.blocksAds = on } }))
         if settings.values.blocksAds, let site = ContentBlocker.key(url) {
             let allowed = ContentBlocker.isAllowed(url, in: settings.values.adsAllowed)
-            Button(allowed ? "\(site): Engellemeyi Aç" : "\(site): Engellemeyi Kapat") {
+            Button(allowed ? "\(site): Engellemeyi Aç" : "\(site): Engellemeyi Kapat", systemImage: (allowed ? "checkmark.shield" : "shield.slash")) {
                 change { p in
                     if allowed {
                         p.adsAllowed = p.adsAllowed.filter { site != $0 && !site.hasSuffix("." + $0) }
@@ -51,11 +51,11 @@ struct PageToolsMenuItems: View {
             }
         }
         Divider()
-        Toggle("Sayfaları Karart", isOn: $settings.values.darkPages)
+        Toggle("Sayfaları Karart", systemImage: "moon", isOn: $settings.values.darkPages)
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut("d", modifiers: [.command, .shift]) : nil)
         if settings.values.darkPages, let site = SiteEnvironment.key(url) {
             let isException = settings.values.darkExceptions.contains(site)
-            Button(isException ? "\(site): Karart" : "\(site): Karartma") {
+            Button(isException ? "\(site): Karart" : "\(site): Karartma", systemImage: (isException ? "moon" : "sun.max")) {
                 if isException { settings.values.darkExceptions.remove(site) } else { settings.values.darkExceptions.insert(site) }
             }
         }

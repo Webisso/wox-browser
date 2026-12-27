@@ -55,7 +55,9 @@ struct Toolbar: View {
 
             DownloadsButton()
 
-            Menu { PageToolsMenuItems(browser: browser, manager: manager) } label: {
+            IconButton("speedometer", browser.showsSpeed ? "Hız testini kapat" : "İnternet hız testi", selected: browser.showsSpeed) { browser.showsSpeed.toggle() }
+
+            IconMenu { PageToolsMenuItems(browser: browser, manager: manager) } label: {
                 Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .medium))
                     .frame(width: 28, height: 28).contentShape(.circle)
             }
@@ -63,7 +65,7 @@ struct Toolbar: View {
             .help("Araçlar")
             .accessibilityLabel("Araçlar")
 
-            Menu { DeveloperMenuItems(browser: browser) } label: {
+            IconMenu { DeveloperMenuItems(browser: browser) } label: {
                 Image(systemName: "hammer").font(.system(size: 13, weight: .medium))
                     .frame(width: 28, height: 28).contentShape(.circle)
             }
@@ -71,19 +73,15 @@ struct Toolbar: View {
             .help("Geliştirici")
             .accessibilityLabel("Geliştirici")
 
-            ProfileMenu(profileID: profileID)
-
-            Menu { MainMenuItems(browser: browser, manager: manager) } label: {
-                Image(systemName: "gearshape").font(.system(size: 14, weight: .medium))
-                    .frame(width: 28, height: 28).contentShape(.circle)
-            }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-            .help("Ayarlar ve diğer seçenekler")
-            .accessibilityLabel("Ayarlar ve diğer seçenekler")
+            MainMenuButton(browser: browser, manager: manager)
 
             SSHButton()
 
             IconButton("sparkles", browser.showsChat ? "Claude panelini kapat" : "Claude ile sohbet et", selected: browser.showsChat) { browser.showsChat.toggle() }
+
+            IconButton("photo", browser.showsImages ? "Görsel panelini kapat" : "Yapay zekâ ile görsel üret ve düzenle", selected: browser.showsImages) { browser.showsImages.toggle() }
+
+            ProfileMenu(profileID: profileID)
         }
         .padding(.horizontal, 8)
         .frame(height: 40)
@@ -105,10 +103,10 @@ struct ProfileMenu: View {
 
     var body: some View {
         let profile = manager.profile(profileID)
-        Menu {
+        IconMenu {
             ProfileMenuItems(manager: manager, checked: profileID)
             Divider()
-            Button("Ayarlar…") { manager.showSettings() }
+            Button("Ayarlar…", systemImage: "gearshape") { manager.showSettings() }
         } label: {
             HStack(spacing: 5) {
                 if let profile { ProfileAvatar(profile: profile, size: 20) }
@@ -138,9 +136,9 @@ struct ProfileMenuItems: View {
             }
         }
         Divider()
-        Button("Yeni Geçici Pencere") { manager.openTemporaryWindow() }
-        Button("Yeni Profil…") { manager.askForNewProfile() }
-        Button("Profilleri Yönet…") { manager.showSettings(.profiles) }
+        Button("Yeni Geçici Pencere", systemImage: "eyeglasses") { manager.openTemporaryWindow() }
+        Button("Yeni Profil…", systemImage: "person.badge.plus") { manager.askForNewProfile() }
+        Button("Profilleri Yönet…", systemImage: "person.2") { manager.showSettings(.profiles) }
     }
 }
 

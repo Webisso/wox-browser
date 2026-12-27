@@ -6,7 +6,7 @@ struct SSHButton: View {
     @State private var isOpen = false
 
     var body: some View {
-        IconButton("terminal", "SSH sunucuları", selected: isOpen || browser.active.internalPage == .ssh) { isOpen.toggle() }
+        IconButton("terminal", "SSH sunucuları", selected: isOpen || browser.panel == .terminal || browser.active.internalPage == .ssh) { isOpen.toggle() }
             .overlay(alignment: .topTrailing) {
                 if browser.liveTerminals > 0 { Circle().fill(.green).frame(width: 7, height: 7).padding(3).allowsHitTesting(false) }
             }
@@ -34,6 +34,7 @@ struct SSHQuickList: View {
                         ForEach(items) { s in
                             SSHQuickRow(server: s, isLive: browser.isConnected(s)) { close(); browser.connect(to: s) }
                                 .contextMenu {
+                                    SSHPlaceButtons(server: s, browser: browser, before: close)
                                     Button("Yeni Oturum Aç") { close(); browser.connect(to: s, another: true) }
                                     Button("Düzenle…") { edit(s) }
                                 }
@@ -63,7 +64,42 @@ struct SSHQuickList: View {
 }
 
 extension Browser {
-    func isConnected(_ s: SSHServer) -> Bool { tabs.contains { $0.terminal?.server.id == s.id && $0.terminal?.state == .connected } }
+    func isConnected(_ s: SSHServer) -> Bool { (tabs + [sideTerminal].compactMap(\.self)).contains { $0.terminal?.server.id == s.id && $0.terminal?.state == .connected } }
+}
+
+/// Bu seferlik nerede açılacağını seçtirir; varsayılanı ayarlardadır.
+private struct SSHPlaceButtons: View {
+    let server: SSHServer
+    let browser: Browser
+    var before: () -> Void = {}
+
+    var body: some View {
+        Button("Yan Panelde Aç") { before(); browser.connect(to: server, in: .panel) }
+        Button("Sekmede Aç") { before(); browser.connect(to: server, in: .tab) }
+    }
+}
+
+/// Sayfanın yanındaki terminal.
+struct TerminalPanel: View {
+    @Environment(Browser.self) private var browser
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 2) {
+                let session = browser.sideTerminal?.terminal
+                Circle().fill(session?.state == .connected ? .green : .secondary).frame(width: 7, height: 7).padding(.horizontal, 6)
+                Text(session?.server.displayName ?? "SSH").font(.system(size: 13, weight: .medium)).lineLimit(1)
+                Spacer(minLength: 4)
+                IconButton("arrow.up.left.and.arrow.down.right", "Sekmede aç") { browser.moveSideTerminalToTab() }
+                IconButton("minus", "Bağlantıyı kesmeden gizle") { browser.panel = nil }
+                IconButton("xmark", "Bağlantıyı kapat") { browser.closeSideTerminal() }
+            }
+            .padding(.horizontal, 8).frame(height: 40)
+            Divider()
+            if let tab = browser.sideTerminal, let id = InternalPage.sshID(tab.url) { TerminalPage(tab: tab, serverID: id).id(tab.id) }
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
 }
 
 private struct SSHQuickRow: View {
@@ -155,6 +191,7 @@ struct SSHPage: View {
 }
 
 private struct ServerCard: View {
+    @Environment(Browser.self) private var browser
     let server: SSHServer
     let isLive: Bool
     let connect: () -> Void, another: () -> Void, edit: () -> Void, delete: () -> Void
@@ -192,6 +229,7 @@ private struct ServerCard: View {
 
     @ViewBuilder private var actions: some View {
         Button(isLive ? "Açık Bağlantıya Geç" : "Bağlan", action: connect)
+        SSHPlaceButtons(server: server, browser: browser)
         if isLive { Button("Yeni Oturum Aç", action: another) }
         Button("Düzenle…", action: edit)
         Divider()

@@ -100,8 +100,9 @@ extension Browser {
     }
 
     func closeGroup(_ id: TabGroup.ID) {
+        remember(tabs(in: id))
         if active.groupID == id { leaveGroup(id) }
-        for tab in tabs(in: id) { close(tab) }
+        for tab in tabs(in: id) { close(tab, remembers: false) }
     }
 
     func newTab(in id: TabGroup.ID) {
@@ -288,10 +289,10 @@ struct TabGroupMenuItems: View {
 
     var body: some View {
         let tab = browser?.active
-        Button("Sekmeyi Yeni Gruba Ekle") { if let browser, let tab { browser.startGroup(with: tab) } }
+        Button("Sekmeyi Yeni Gruba Ekle", systemImage: "plus.rectangle.on.folder") { if let browser, let tab { browser.startGroup(with: tab) } }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut("g", modifiers: [.command, .option]) : nil)
             .disabled(tab == nil)
-        Menu("Sekmeyi Gruba Ekle") {
+        IconMenu("Sekmeyi Gruba Ekle", systemImage: "folder") {
             ForEach((browser?.groups ?? []).filter { $0.id != tab?.groupID }) { g in
                 Button { if let browser, let tab { browser.move(tab, toGroup: g.id) } } label: {
                     Label { Text(g.displayName) } icon: { FolderColor.menuImage("circle.fill", g.color) }
@@ -299,7 +300,7 @@ struct TabGroupMenuItems: View {
             }
         }
         .disabled(browser?.groups.contains { $0.id != tab?.groupID } != true)
-        Button("Sekmeyi Gruptan Çıkar") { if let browser, let tab { browser.move(tab, toGroup: nil) } }
+        Button("Sekmeyi Gruptan Çıkar", systemImage: "folder.badge.minus") { if let browser, let tab { browser.move(tab, toGroup: nil) } }
             .disabled(tab?.groupID == nil)
     }
 }
@@ -313,7 +314,7 @@ enum TabMenu {
         let others = browser.groups.filter { $0.id != tab.groupID }
         if !others.isEmpty {
             let parent = NSMenuItem(title: "Gruba Ekle", action: nil, keyEquivalent: "")
-            parent.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
+            parent.show("folder")
             let sub = NSMenu()
             for g in others {
                 let item = Self.item(g.displayName, "circle.fill") { browser.move(tab, toGroup: g.id) }
@@ -332,6 +333,9 @@ enum TabMenu {
         reload.isEnabled = tab.url != nil && tab.internalPage == nil
         menu.addItem(reload)
         menu.addItem(Self.item("Sekmeyi Kapat", "xmark") { browser.closeAsking(tab) })
+        if let last = browser.closed.last {
+            menu.addItem(Self.item(last.window == nil ? "Kapanan Sekmeyi Yeniden Aç" : "Kapanan Pencereyi Yeniden Aç", "arrow.uturn.backward") { manager.reopenClosed() })
+        }
         return menu
     }
 
@@ -340,7 +344,7 @@ enum TabMenu {
         let item = NSMenuItem(title: title, action: #selector(Action.fire), keyEquivalent: "")
         item.target = action
         item.representedObject = action      // `target` nesneyi yaşatmaz
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        item.show(symbol)
         return item
     }
 

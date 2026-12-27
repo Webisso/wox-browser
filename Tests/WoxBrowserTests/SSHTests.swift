@@ -247,6 +247,36 @@ import Testing
         b.newTab(url: InternalPage.sshURL(UUID()))
         #expect(b.active.openTerminal() == nil)
     }
+
+    @Test func opensBesideThePage() async throws {
+        let store = SSHStore()
+        var one = server("127.0.0.1"), two = server("127.0.0.1")
+        one.port = 1; two.port = 1; one.method = .password; two.method = .password
+        try await store.save(one, secret: .remove); try await store.save(two, secret: .remove)
+        let b = Browser(ssh: store)
+        #expect(b.settings.values.sshPlace == .tab)
+        b.settings.values.sshPlace = .panel
+        b.connect(to: one)
+        let first = try #require(b.sideTerminal)
+        #expect(b.panel == .terminal && b.tabs.count == 1 && first.terminal?.server.id == one.id)
+        // Başka panel açılınca bağlantı kesilmez; sunucuya yeniden tıklayınca geri gelir.
+        b.showsChat = true
+        #expect(b.sideTerminal === first && first.terminal?.isLive == true)
+        b.connect(to: one)
+        #expect(b.panel == .terminal && b.sideTerminal === first)
+        // İkinci sunucu paneli alır, ilki sekmeye geçer.
+        b.connect(to: two)
+        #expect(b.sideTerminal !== first && b.tabs.contains { $0 === first } && first.terminal?.isLive == true)
+        // Sekmedeki bağlantı istenince yanda açılır, paneldeki sekmeye.
+        b.connect(to: one, in: .panel)
+        #expect(b.sideTerminal === first && !b.tabs.contains { $0 === first } && b.tabs.contains { $0.terminal?.server.id == two.id })
+        b.moveSideTerminalToTab()
+        #expect(b.sideTerminal == nil && b.panel == nil && b.active === first)
+        b.connect(to: one, in: .panel)
+        b.closeSideTerminal()
+        #expect(b.sideTerminal == nil && b.panel == nil && first.terminal?.isLive == false)
+        b.shutDown(saving: false)
+    }
 }
 
 /// Bu Mac'te, yalnızca kendisine açık geçici bir sshd ile gerçek bağlantı.
