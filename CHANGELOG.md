@@ -2,6 +2,18 @@
 
 Bu dosyadaki her bölüm, o sürümün GitHub sayfasında ve uygulamadaki güncelleme penceresinde gösterilir.
 
+## 1.6.0
+
+### Yeni
+- Yedekleme: Ayarlar › Yedekleme'den verilerini tek dosyaya aktar, istediğin zaman ya da başka bir Mac'te geri yükle
+- Neyin yedekleneceğini sen seçersin: ayarlar ve API anahtarları; her profil için sekmeler, yer işaretleri, geçmiş, kayıtlı şifreler, site oturumları, SSH sunucuları, sohbetler ve görseller
+- Yedek, belirlediğin parolayla şifrelenir. Şifre, oturum ya da anahtar aktarılırken Touch ID veya Mac parolan sorulur. Parolayı unutursan yedek açılamaz
+- Geri yüklerken her profili yeni profil olarak ekleyebilir ya da mevcut birinin yerine koyabilirsin; değişen eski dosyalar Çöp Sepeti'ne taşınır
+- İndirilen dosyayı bildirimden ya da indirilenler listesinden sürükle: sitelerdeki yükleme alanlarına, sekme şeridine, masaüstüne ya da başka uygulamalara bırakabilirsin
+
+### Bilmen gerekenler
+- SSH özel anahtar dosyaları ve indirdiğin dosyaların kendileri yedeğe girmez. Bazı sitelerde yeniden giriş yapman gerekebilir
+
 ## 1.5.1
 
 ### Yeni
