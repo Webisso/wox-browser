@@ -68,10 +68,10 @@ import Testing
         }
         let good = try await dmg("iyi", "1.1.0"), other = try await dmg("baska", "1.1.0", id: "local.baska"), old = try await dmg("eski", "1.0.5")
         let settings = AppSettings()
-        func attempt(_ file: URL, _ hash: String) async throws -> Updater {
+        func attempt(_ file: URL, _ hash: String, _ requirement: String = "identifier \"local.wox-sahte\"") async throws -> Updater {
             let feed = dir.appending(path: "\(UUID().uuidString).json")
             try reply("v1.1.0", file, hash).write(to: feed)
-            let u = Updater(settings: settings, feed: feed, app: app, bundleID: "local.wox-sahte", current: "1.0.0")
+            let u = Updater(settings: settings, feed: feed, app: app, bundleID: "local.wox-sahte", current: "1.0.0", requirement: requirement)
             #expect(await u.checkAtLaunch())
             u.install(then: {})
             try await eventually("bitti", timeout: .seconds(30)) { !u.isBusy }
@@ -82,6 +82,10 @@ import Testing
             guard case .failed = u.phase else { Issue.record("kurulmamalıydı: \(file.lastPathComponent) \(u.phase)"); continue }
             #expect(version(app) == "1.0.0")
         }
+        // Her şeyi doğru ama imzası bizim değil.
+        let foreign = try await attempt(good.0, good.1, Updater.requirement)
+        guard case .failed(let why) = foreign.phase else { Issue.record("yabancı imza kuruldu"); return }
+        #expect(why.contains("imzası") && version(app) == "1.0.0")
         let u = try await attempt(good.0, good.1)
         #expect(u.phase == .installed && version(app) == "1.1.0")
         #expect(try FileManager.default.contentsOfDirectory(atPath: app.deletingLastPathComponent().path) == ["WoxBrowser.app"])

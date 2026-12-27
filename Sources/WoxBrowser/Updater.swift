@@ -64,6 +64,9 @@ final class Updater {
     static let repository = URL(string: "https://github.com/Webisso/wox-browser")!
     static let feed = URL(string: "https://api.github.com/repos/Webisso/wox-browser/releases/latest")!
 
+    /// Yalnızca bizim Developer ID sertifikamızla imzalanan sürüm kurulur; GitHub hesabı ele geçse bile sahtesi kurulmaz.
+    nonisolated static let requirement = #"anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = "7G26V976NQ""#
+
     private(set) var phase = Phase.idle
     private(set) var release: AppRelease?
     let current: AppVersion
@@ -72,10 +75,13 @@ final class Updater {
     @ObservationIgnored private let feed: URL
     @ObservationIgnored private let app: URL
     @ObservationIgnored private let bundleID: String
+    @ObservationIgnored private let requirement: String
     @ObservationIgnored private var work: Task<Void, Never>?
 
     init(settings: AppSettings, feed: URL = Updater.feed, app: URL = Bundle.main.bundleURL,
-         bundleID: String = Bundle.main.bundleIdentifier ?? "", current: String? = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) {
+         bundleID: String = Bundle.main.bundleIdentifier ?? "", current: String? = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+         requirement: String = Updater.requirement) {
+        self.requirement = requirement
         self.settings = settings
         self.feed = feed
         self.app = app
@@ -168,7 +174,9 @@ final class Updater {
         let info = NSDictionary(contentsOf: fresh.appending(path: "Contents/Info.plist"))
         guard info?["CFBundleIdentifier"] as? String == bundleID,
               (info?["CFBundleShortVersionString"] as? String).flatMap(AppVersion.init) == release.version else { throw UpdateError("İndirilen uygulama beklenen sürüm değil; kurulmadı.") }
-        try await Self.tool("/usr/bin/codesign", ["--verify", "--deep", "--strict", fresh.path])
+        do { try await Self.tool("/usr/bin/codesign", ["--verify", "--deep", "--strict", "-R=\(requirement)", fresh.path]) } catch {
+            throw UpdateError("İndirilen uygulamanın imzası WoxBrowser'a ait değil; kurulmadı.")
+        }
         do { _ = try fm.replaceItemAt(app, withItemAt: fresh) } catch {
             throw UpdateError("Yeni sürüm yerine konamadı: \(error.localizedDescription)")
         }

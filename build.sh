@@ -4,6 +4,7 @@
 #   ./build.sh run    derle ve aç
 #   ./build.sh test   testleri çalıştır
 #   ./build.sh dmg    Apple silicon ve Intel için derleyip dist/WoxBrowser.dmg üretir
+#   ./build.sh release   aynısını Developer ID ile imzalar ve Apple'a onaylatır (sertifika ve "wox-notary" kaydı ister)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -31,8 +32,31 @@ if [[ "${1:-}" == test ]]; then
   exit
 fi
 
+# Yayınlanan sürümün imzası. Updater.swift yalnızca bu ekibin imzasını kabul eder.
+identity="Developer ID Application: Webisso LLC (7G26V976NQ)"
+notary=wox-notary
+case "${1:-}" in dmg|release) package=1 ;; *) package= ;; esac
+
+if [[ "${1:-}" == release ]]; then
+  # Uzun derlemeden önce: ikisi de yerinde mi?
+  security find-identity -v -p codesigning | grep -F "$identity" >/dev/null || { echo "Sertifika bulunamadı: $identity"; exit 1; }
+  xcrun notarytool history --keychain-profile "$notary" >/dev/null || { echo "Apple onay servisine girilemedi: $notary"; exit 1; }
+fi
+# Apple'a gönderir, sonucu bekler, onayı dosyaya iliştirir: notarize <gönderilecek> <iliştirilecek>
+notarize() {
+  local out id
+  out=$(xcrun notarytool submit "$1" --keychain-profile "$notary" --wait --timeout 20m --output-format json) || true
+  id=$(plutil -extract id raw - <<<"$out" 2>/dev/null) || true
+  if [[ "$(plutil -extract status raw - <<<"$out" 2>/dev/null)" != Accepted ]]; then
+    echo "Apple onaylamadı: $out"
+    [[ -z "$id" ]] || xcrun notarytool log "$id" --keychain-profile "$notary" || true
+    exit 1
+  fi
+  xcrun stapler staple -q "$2"
+}
+
 options=(-c release)
-if [[ "${1:-}" == dmg ]]; then options+=(--arch arm64 --arch x86_64 --scratch-path .build-universal); fi
+if [[ -n "$package" ]]; then options+=(--arch arm64 --arch x86_64 --scratch-path .build-universal); fi
 swift build "${options[@]}"
 app=dist/WoxBrowser.app
 rm -rf "$app"
@@ -40,10 +64,18 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build "${options[@]}" --show-bin-path)/WoxBrowser" "$app/Contents/MacOS/"
 cp Support/Info.plist "$app/Contents/"
 cp Support/AppIcon.icns Support/Assets.car "$app/Contents/Resources/"
-codesign --force --sign - "$app"
+if [[ "${1:-}" == release ]]; then
+  codesign --force --options runtime --timestamp --entitlements Support/WoxBrowser.entitlements --sign "$identity" "$app"
+  z=$(mktemp -d)
+  ditto -c -k --keepParent "$app" "$z/WoxBrowser.zip"
+  notarize "$z/WoxBrowser.zip" "$app"
+  rm -rf "$z"
+else
+  codesign --force --sign - "$app"
+fi
 echo "Hazır: $app"
 if [[ "${1:-}" == run ]]; then open "$app"; fi
-if [[ "${1:-}" == dmg ]]; then
+if [[ -n "$package" ]]; then
   t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
   ditto "$app" "$t/WoxBrowser.app"
   ln -s /Applications "$t/Applications"
@@ -53,5 +85,12 @@ if [[ "${1:-}" == dmg ]]; then
     [[ $i == 3 ]] && exit 1
     sleep 3
   done
+  if [[ "${1:-}" == release ]]; then
+    codesign --force --timestamp --sign "$identity" dist/WoxBrowser.dmg
+    notarize dist/WoxBrowser.dmg dist/WoxBrowser.dmg
+    # İndirenin Mac'inin yapacağı denetim.
+    spctl --assess --type execute "$app"
+    spctl --assess --type open --context context:primary-signature dist/WoxBrowser.dmg
+  fi
   echo "Hazır: dist/WoxBrowser.dmg"
 fi

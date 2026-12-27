@@ -22,11 +22,14 @@ jobs:
       - uses: actions/checkout@v5
       - name: Etiket ile uygulamanın sürümü aynı mı
         run: test "$TAG" = "v$(plutil -extract CFBundleShortVersionString raw Support/Info.plist)"
-      - name: Derle
-        run: ./build.sh dmg
+      # Sertifika ve onay servisi girişi bu Mac'in anahtar zincirindedir; GitHub'a hiç verilmez.
+      - name: Derle, imzala, Apple'a onaylat
+        run: ./build.sh release
       - name: Paketi denetle
         run: |
           codesign --verify --deep --strict dist/WoxBrowser.app
+          xcrun stapler validate dist/WoxBrowser.app
+          xcrun stapler validate dist/WoxBrowser.dmg
           for arch in arm64 x86_64; do lipo dist/WoxBrowser.app/Contents/MacOS/WoxBrowser -verify_arch $arch; done
           hdiutil verify -quiet dist/WoxBrowser.dmg
       - name: Sürümü yayınla

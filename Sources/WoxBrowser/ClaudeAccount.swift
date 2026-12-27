@@ -8,8 +8,8 @@ nonisolated protocol KeyVault: Sendable {
     func write(_ key: String?, _ account: String) async throws
 }
 
-/// macOS Anahtar Zinciri. Uygulamanın Apple imzası olmadığı için doğrudan erişim her güncellemede
-/// parola sorardı; bu yüzden sistemin `security` aracı kullanılır.
+/// macOS Anahtar Zinciri. Sistemin `security` aracı kullanılır: anahtarlar imzasız sürümlerde böyle
+/// kaydedildi, doğrudan erişim o kayıtlar ve elde derlenen kopyalar için parola sorardı.
 nonisolated struct KeychainVault: KeyVault {
     private let service: String
 
