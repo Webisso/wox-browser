@@ -2,6 +2,23 @@
 
 Bu dosyadaki her bölüm, o sürümün GitHub sayfasında ve uygulamadaki güncelleme penceresinde gösterilir.
 
+## 1.5.0
+
+### Yeni
+- SSH: sağ üstteki terminal simgesinden sunucularına tek tıkla bağlan. Terminal sekmede açılır; vim, htop gibi tam ekran programlar da çalışır
+- Her profilin sunucu listesi ayrıdır. Sunucuya ad, port, kullanıcı, şifre ya da özel anahtar dosyası ve bağlanınca çalışacak bir komut verebilirsin
+- Sunucu şifreleri, site şifreleriyle aynı biçimde şifreli durur. Yeni bir sunucuya ilk bağlanışta parmak izi gösterilip onayın istenir
+- Şifre kaydetme: bir siteye giriş yapınca şifreyi kaydetmek isteyip istemediğin sorulur, şifre değişince güncellemeyi önerir
+- Giriş kutusuna tıklayınca o sitedeki kayıtlı hesapların listelenir; seçtiğin hesap doldurulur. Sen seçmeden hiçbir şey doldurulmaz
+- Şifreler sayfası (`wox://sifreler`): ara, göster, kopyala, düzenle, sil
+- Chrome, Safari ve Firefox'tan dışa aktarılan şifre dosyasını (CSV) içe aktarma
+- Şifreler yalnızca bu Mac'te, güvenlik çipine bağlı olarak şifreli durur. İlk kullanımda Touch ID ya da Mac parolan sorulur, Mac kilitlenince yeniden sorulur
+
+### Değişenler
+- WoxBrowser artık Webisso LLC adına imzalı ve Apple onaylı: ilk açılışta "Yine de Aç" adımı gerekmez
+- Güncelleyici yalnızca bu imzayı taşıyan sürümü kurar
+- Bu sürüme geçince macOS kamera, mikrofon ve klasör izinlerini bir kez daha sorabilir
+
 ## 1.4.0
 
 ### Yeni

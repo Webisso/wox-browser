@@ -25,10 +25,5 @@ cask "wox-browser" do
     "~/Library/Preferences/local.woxbrowser.plist",
     "~/Library/WebKit/local.woxbrowser",
   ]
-
-  caveats <<~TEXT
-    WoxBrowser henüz Apple tarafından onaylanmadığı için ilk açılışta engellenir.
-    Sistem Ayarları > Gizlilik ve Güvenlik bölümünden "Yine de Aç"a bas.
-  TEXT
 end
 EOF

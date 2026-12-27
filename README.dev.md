@@ -27,6 +27,7 @@ cd wox-browser
 | `./build.sh run` | Derler ve açar |
 | `./build.sh test` | Bütün testler |
 | `./build.sh dmg` | Apple silicon ve Intel için `dist/WoxBrowser.dmg` |
+| `./build.sh release` | Aynısını Developer ID ile imzalar ve Apple'a onaylatır |
 
 Xcode'da çalışmak için `Package.swift` dosyasını aç.
 
@@ -38,6 +39,7 @@ open -n dist/WoxBrowser.app --args -dataDir /tmp/wox-deneme
 
 ## Veriler nerede?
 
+- `sifre-anahtari` silinirse kayıtlı şifreler bir daha açılamaz; dosya yalnızca oluşturulduğu Mac'in çipinde işe yarar
 - `~/Library/Application Support/WoxBrowser`: `ayarlar.json`, `profiller.json` ve her profil için `profiller/<kimlik>/`
 - `~/Library/WebKit/local.woxbrowser`: sitelerin çerezleri ve verileri, her profil için ayrı
 
@@ -64,17 +66,26 @@ open -n dist/WoxBrowser.app --args -dataDir /tmp/wox-deneme
 ./scripts/release.sh 1.1.0
 ```
 
-Betik testleri çalıştırır, sürüm numarasını yazar, `v1.1.0` etiketini gönderir. Gerisini [GitHub Actions](.github/workflows/release.yml) yapar: DMG'yi derler, sürüm sayfasını açar ve [Homebrew tarifini](Casks/wox-browser.rb) günceller.
+Betik testleri çalıştırır, sürüm numarasını yazar, `v1.1.0` etiketini gönderir. Gerisini [GitHub Actions](.github/workflows/release.yml) yapar: DMG'yi derler, imzalar, Apple'a onaylatır, sürüm sayfasını açar ve [Homebrew tarifini](Casks/wox-browser.rb) günceller.
+
+### İmza ve Apple onayı
+
+Sürüm kendi Mac'imizde derlenir; gizli hiçbir şey GitHub'da durmaz. O Mac'te bir kez gerekenler:
+
+- Anahtar Zinciri'nde `Developer ID Application: Webisso LLC (7G26V976NQ)` sertifikası ve özel anahtarı
+- Onay servisi girişi: `xcrun notarytool store-credentials wox-notary --team-id 7G26V976NQ`
+
+Sıkı çalışma modunun (hardened runtime) izinleri `Support/WoxBrowser.entitlements` dosyasındadır. Ekip değişirse `Updater.requirement` de değişmeli, eski sürümler yeni imzayı kabul etmez. Paket kimliği `local.woxbrowser` değişmemeli: güncelleme ve site oturumları ona bağlı.
 
 ## Güncelleme nasıl çalışır?
 
 `Updater.swift` GitHub'daki son sürüme bakar. Kurulumda sırasıyla:
 
 1. DMG'yi indirir, SHA-256 özetini GitHub'ın bildirdiğiyle karşılaştırır.
-2. Paket kimliğini, sürümünü ve imza bütünlüğünü denetler.
+2. Paket kimliğini, sürümünü ve imzasının Webisso LLC'ye ait olduğunu denetler.
 3. Yeni uygulamayı eskisinin yerine tek adımda koyar ve yeniden açar.
 
-Bir adım tutmazsa eski sürüme dokunulmaz. Uygulama Developer ID ile imzalı olmadığından güven, bu depoya kimin yazabildiğine dayanır; depoya erişimi olan hesaplarda iki adımlı doğrulama açık olsun.
+Bir adım tutmazsa eski sürüme dokunulmaz. 1.4.0 ve öncesi imzanın sahibine bakmaz; onlar için güven, bu depoya kimin yazabildiğine dayanır. Depoya erişimi olan hesaplarda iki adımlı doğrulama açık olsun.
 
 ## Dosyalar
 
@@ -83,6 +94,12 @@ Bir adım tutmazsa eski sürüme dokunulmaz. Uygulama Developer ID ile imzalı o
 | `Browser.swift` | Sekme listesi, oturum, uyutma zamanlayıcısı |
 | `Profiles.swift` | Profiller, pencereleri ve ayrı depoları |
 | `AppSettings.swift`, `SettingsView.swift` | Ayarlar ve ayarlar penceresi |
+| `PasswordLock.swift`, `PasswordStore.swift` | Şifrelerin çipteki anahtarı ve ortak kilidi; profil başına `sifreler.json`, CSV okuma |
+| `PasswordForms.swift`, `PasswordAssist.swift` | Giriş formunu tanıyan betik; sekme başına öneri listesi ve kaydetme sorusu |
+| `PasswordViews.swift` | Öneri listesi, kaydetme bildirimi, `wox://sifreler` |
+| `TerminalScreen.swift`, `TerminalView.swift` | Terminal: xterm dizilerini işleyen ekran; çizim, klavye, fare, seçim |
+| `PseudoTerminal.swift`, `SSHSession.swift` | Sanal terminalde `/usr/bin/ssh`; soruların ve şifrenin `SSH_ASKPASS` ile iletilmesi |
+| `SSHStore.swift`, `SSHViews.swift` | Profil başına `ssh.json`; araç çubuğu listesi, `wox://ssh`, terminal sekmesi |
 | `Passkeys.swift` | Apple izni yokken passkey desteğini sayfalardan gizler |
 | `Tab.swift` | Tek sekme: yükleme, uyutma kararı |
 | `TabDelegate.swift` | WebKit olayları, yeni pencere, sayfa uyarıları |

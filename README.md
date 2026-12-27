@@ -34,6 +34,11 @@
 - **Dosyalar:** Dosyayı sekme şeridine bırak, sekmede açılsın.
 - **Widget'lar:** Saat, hava durumu, döviz ve takvim; dörder çeşit, hepsi ayrı ayrı açılıp kapanır.
 
+**Sunucularına SSH ile bağlan** (sağ üstteki terminal simgesi)
+- Sunucuyu bir kez ekle, sonra tek tıkla bağlan; terminal sekmede açılır.
+- Şifreyle ya da özel anahtar dosyasıyla giriş. İstersen bağlanınca bir komut çalışsın.
+- Her profilin sunucuları ayrıdır.
+
 **Claude ile sohbet** (sağ üstteki yıldızlar)
 - Sayfanın yanında açılan panelde ya da ayrı sekmede sohbet et, modelini seç.
 - Kendi Claude API anahtarını kullanırsın: Ayarlar › Claude. İstersen her profile ayrı anahtar ver.
@@ -72,13 +77,7 @@ brew install --cask wox-browser
 
 ### İlk açılış
 
-WoxBrowser henüz Apple onayından geçmediği için macOS ilk açılışta uyarı verir ve uygulamayı açmaz:
-
-1. Uyarıyı **Bitti** ile kapat.
-2. **Sistem Ayarları › Gizlilik ve Güvenlik** bölümüne gir, en altta WoxBrowser'ın yanındaki **Yine de Aç**'a bas.
-3. Mac parolanı gir. Bir daha sorulmaz.
-
-Yalnızca bu sayfadan ya da yukarıdaki Homebrew komutuyla indirdiğin dosya için yap.
+WoxBrowser, Webisso LLC adına imzalıdır ve Apple'ın denetiminden geçer. macOS ilk açılışta uygulamanın internetten indirildiğini söyler, **Aç**'a basman yeterli.
 
 ## Güncelleme
 
@@ -109,6 +108,12 @@ Kendin bakmak istersen **WoxBrowser › WoxBrowser Hakkında** penceresindeki **
 
 **Verilerim nereye gidiyor?**
 Geçmişin, yer işaretlerin ve ayarların Mac'inde kalır; hesap açman gerekmez. Uygulama açılışta yeni sürüm için GitHub'a bakar. Adres çubuğuna yazdığın aramalar, öneri getirmek için seçtiğin arama motoruna gönderilir; bunu Ayarlar › Genel'den kapatabilirsin, geçici pencerede hiç gönderilmez. Alan adı sorgusunu ya da boş alan adı aramasını kullanırsan yazdığın ad, sonucu veren servislere gönderilir. Hava durumu widget'ı açıksa aradığın şehrin adı ve seçtiğinin konumu Open-Meteo'ya gönderilir, döviz widget'ı açıksa kurlar Merkez Bankası'ndan indirilir. Claude sohbetinde yazdıkların Anthropic'e gider; açık sayfaların gönderilmez. API anahtarın macOS Anahtar Zinciri'nde durur.
+
+**SSH bağlantısını ne kuruyor?**
+Mac'inin kendi `ssh` programı; `~/.ssh` ayarların ve bilinen sunucuların geçerlidir. Sunucu şifresi ya da anahtar parolası site şifrelerin gibi şifreli durur, istersen hiç kaydetmez, bağlanırken yazarsın. Anahtar dosyan kopyalanmaz, yalnızca yolu saklanır. Sunucu adresi, kullanıcı adı ve başlangıç komutu dosyada okunabilir durur; komuta şifre yazma. PuTTY (.ppk) anahtarını önce OpenSSH biçimine çevirmen gerekir.
+
+**Şifrelerim nerede duruyor?**
+Yalnızca bu Mac'te, şifreli bir dosyada. Dosyayı açan anahtar Mac'inin güvenlik çipindedir ve oradan çıkarılamaz; dosya kopyalansa da başka bir bilgisayarda açılmaz. Bu yüzden Mac'in bozulursa ya da değiştirirsen kayıtlı şifreler geri getirilemez, önemli olanları başka bir yerde de tut. Site adları ve kullanıcı adları dosyada okunabilir durur. İlk kullanımda Touch ID ya da Mac parolan sorulur, Mac kilitlenince yeniden sorulur. Güvensiz (http) sitelerde ve geçici pencerede şifre ne kaydedilir ne doldurulur.
 
 **Chrome eklentileri çalışır mı?**
 Hayır. En çok aranan araçlar içinde geliyor.
