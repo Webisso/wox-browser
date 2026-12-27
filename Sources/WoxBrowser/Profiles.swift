@@ -65,7 +65,9 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     @ObservationIgnored private var openIDs: [Profile.ID] = []
     @ObservationIgnored private(set) var toRemove: [Profile.ID] = []
     @ObservationIgnored private var windows: [UUID: NSWindow] = [:]
-    @ObservationIgnored private let root: URL
+    @ObservationIgnored let root: URL
+    /// Yedek alınırken ya da yüklenirken uygulama kapanmaz.
+    var isBackupBusy = false
     @ObservationIgnored private let file: JSONFile<Saved>
     @ObservationIgnored private var settingsWindow: NSWindow?
     @ObservationIgnored private var libraryWindow: NSWindow?
@@ -110,7 +112,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             + others.enumerated().map { Profile(id: $1, name: "Kurtarılan \($0 + 1)") }
     }
 
-    private func folder(_ id: Profile.ID) -> URL { root.appending(path: "profiller/\(id.uuidString)") }
+    func folder(_ id: Profile.ID) -> URL { root.appending(path: "profiller/\(id.uuidString)") }
 
     private func save() {
         let kept = extras.filter { !isTemporary($0.profile) }
@@ -126,6 +128,8 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     private static func dataStore(_ id: Profile.ID) -> WKWebsiteDataStore {
         id == Profile.firstID ? .default() : WKWebsiteDataStore(forIdentifier: id)
     }
+
+    func siteStore(_ id: Profile.ID) -> WKWebsiteDataStore { browsers[id]?.configuration.websiteDataStore ?? Self.dataStore(id) }
 
     /// Çerez kopyalanabilecek öbür profiller; penceresi kapalı olanlar da dahil.
     func cookieTargets(excluding browser: Browser) -> [(profile: Profile, store: WKWebsiteDataStore)] {
@@ -288,14 +292,68 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         save()
     }
 
+    // MARK: Yedekleme
+
+    /// Açık pencerelerin son hâlini diske yazar.
+    func flushSessions(of id: Profile.ID) { windowIDs(of: id).forEach { browsers[$0]?.saveSession() } }
+
+    /// Profilin bütün pencerelerindeki sekmeler, tek pencerede toplanmış.
+    func savedTabs(of id: Profile.ID) -> Session? {
+        let files = [JSONFile<Session>(url: folder(id).appending(path: "oturum.json"))] + extras.filter { $0.profile == id }.compactMap(sessionFile)
+        let all = files.compactMap { $0.load() }
+        guard var first = all.first else { return nil }
+        for s in all.dropFirst() {
+            first.tabs += s.tabs
+            if let more = s.groups { first.groups = (first.groups ?? []) + more }
+        }
+        return first
+    }
+
+    /// Yedekten gelen profile yer açar. Kimliği boştaysa korunur; silinmeyi bekleyen depoya denk gelirse yenisi verilir.
+    func addRestored(_ p: Profile) -> Profile.ID {
+        let isFree = !profiles.contains { $0.id == p.id } && !toRemove.contains(p.id)
+        let new = Profile(id: isFree ? p.id : UUID(), name: p.name, colorHex: p.colorHex)
+        profiles.append(new)
+        save()
+        return new.id
+    }
+
+    /// Dosyaları değişecek profilin pencerelerini kapatır. `true`: açıktı, sonra `reopen` ile açılmalı.
+    func closeForRestore(_ id: Profile.ID, keepingWindows: Bool) -> Bool {
+        let wasOpen = windows.keys.contains { owner($0) == id }
+        flushSessions(of: id)
+        closeLibrary(of: id)
+        for w in windowIDs(of: id) {
+            browsers.removeValue(forKey: w)?.shutDown(saving: false)
+            windows.removeValue(forKey: w)?.close()
+            if currentWindow == w { currentWindow = nil }
+        }
+        if !keepingWindows { extras.filter { $0.profile == id }.forEach(forget) }
+        if currentWindow == nil { currentWindow = windows.keys.first }
+        save()
+        return wasOpen
+    }
+
+    func reopen(_ ids: [Profile.ID]) {
+        ids.forEach(openWindow)
+        openExtras(of: ids)
+        save()
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
     // MARK: Pencereler
 
     /// Son kapanışta açık olan profilleri geri açar.
     func openInitialWindows() {
         let ids = openIDs.isEmpty ? [profiles[0].id] : openIDs
-        let old = extras.filter { ids.contains($0.profile) }
         ids.forEach(openWindow)
-        for e in old where windows[e.id] == nil {
+        openExtras(of: ids)
+        save()
+    }
+
+    /// Profillerin kayıtlı ikinci, üçüncü… pencereleri.
+    private func openExtras(of ids: [Profile.ID]) {
+        for e in extras.filter({ ids.contains($0.profile) }) where windows[e.id] == nil {
             let file = sessionFile(e)
             if settings.values.launch == .restore, file?.load() != nil {
                 let b = browser(for: e.profile).sibling(sessionFile: file)
@@ -303,7 +361,6 @@ final class ProfileManager: NSObject, NSWindowDelegate {
                 show(makeWindow(e.id, profile: e.profile, browser: b), as: e.id)
             } else { forget(e) }
         }
-        save()
     }
 
     private func owner(_ window: UUID) -> Profile.ID { extras.first { $0.id == window }?.profile ?? window }

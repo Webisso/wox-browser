@@ -63,6 +63,8 @@ final class SpeedTest {
         results = file?.load() ?? []
     }
 
+    /// Yedekten gelen ölçümler.
+    func replaceResults(_ new: [SpeedResult]) { hasLoaded = true; results = new; save() }
     func clearResults() { results = []; save() }
     private func save() { do { try file?.save(results) } catch { NSLog("Hız testi geçmişi kaydedilemedi: \(error)") } }
 

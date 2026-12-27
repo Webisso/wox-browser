@@ -105,4 +105,27 @@ final class SSHStore {
         try await lock.open()
         return try lock.reveal(sealed, context: server.context)
     }
+
+    /// Kilit açık olmalı. Açılamayan şifreler sayılır; sunucu şifresiz yedeklenir.
+    func backup() throws -> (SSHBackup, unreadable: Int) {
+        var b = SSHBackup(), bad = 0
+        for s in items {
+            var plain = s
+            plain.secret = nil
+            b.servers.append(plain)
+            guard let sealed = s.secret else { continue }
+            guard lock.isOpen else { throw PasswordProblem.cancelled }
+            if let text = try? lock.reveal(sealed, context: s.context) { b.secrets[s.id] = text } else { bad += 1 }
+        }
+        return (b, bad)
+    }
+
+    /// Bütün sunucuların yerine yedektekileri koyar; şifreleri bu Mac'in anahtarıyla mühürler.
+    func restore(_ b: SSHBackup) throws {
+        try change(b.servers.map { s in
+            var s = s
+            s.secret = try b.secrets[s.id].map { try lock.seal($0, context: s.context) }
+            return s
+        })
+    }
 }

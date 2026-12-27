@@ -117,6 +117,22 @@ final class PasswordStore {
         return try lock.reveal(item.secret, context: SavedPassword.context(item.site, item.user))
     }
 
+    /// Kilit açık olmalı. Açılamayan şifreler sayılır, geri kalanlar yedeğe girer.
+    func backup() throws -> (PasswordBackup, unreadable: Int) {
+        guard lock.isOpen || items.isEmpty else { throw PasswordProblem.cancelled }
+        let open = items.compactMap { i in revealed(i).map { PasswordBackup.Item(site: i.site, user: i.user, password: $0, changed: i.changed) } }
+        return (PasswordBackup(items: open, never: never), items.count - open.count)
+    }
+
+    /// Bütün kayıtların yerine yedektekileri koyar; şifreleri bu Mac'in anahtarıyla mühürler.
+    func restore(_ b: PasswordBackup) throws {
+        let new = try b.items.map {
+            SavedPassword(site: $0.site, user: $0.user, secret: try lock.seal($0.password, context: SavedPassword.context($0.site, $0.user)), changed: $0.changed)
+        }
+        try change { items = new }
+        never = b.never
+    }
+
     struct ImportCount: Equatable { var added = 0, known = 0, skipped = 0 }
 
     /// Zaten kayıtlı hesapların şifresine dokunmaz.

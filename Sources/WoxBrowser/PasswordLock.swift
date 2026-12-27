@@ -130,9 +130,16 @@ final class PasswordLock {
         }
     }
 
-    func open() async throws {
+    /// Kilit açık olsa da yeniden sorar.
+    func confirm(reason: String) async throws {
+        _ = try key.publicKey()     // yoksa oluşur
+        close()
+        try await open(reason: reason)
+    }
+
+    func open(reason: String = "kayıtlı şifrelerini kullanmak") async throws {
         if isOpen { return }
-        let task = asking ?? Task { [key] in try await key.unlock(reason: "kayıtlı şifrelerini kullanmak") }
+        let task = asking ?? Task { [key] in try await key.unlock(reason: reason) }
         asking = task
         let started = round
         defer { if started == round { asking = nil } }

@@ -2,7 +2,7 @@ import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
     case general = "Genel", appearance = "Görünüm", widgets = "Widget'lar", tabs = "Sekmeler", bookmarks = "Yer İşaretleri", profiles = "Profiller",
-         claude = "Claude", wiro = "Görsel AI", developer = "Geliştirici"
+         claude = "Claude", wiro = "Görsel AI", developer = "Geliştirici", backup = "Yedekleme"
     var id: Self { self }
 
     var symbol: String {
@@ -16,6 +16,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .claude: "sparkles"
         case .wiro: "photo"
         case .developer: "hammer"
+        case .backup: "externaldrive"
         }
     }
 }
@@ -43,6 +44,7 @@ struct SettingsView: View {
                 case .claude: ClaudeSettings()
                 case .wiro: WiroSettings()
                 case .developer: DeveloperSettings(settings: settings)
+                case .backup: BackupSettings()
                 }
             }
             .formStyle(.grouped)

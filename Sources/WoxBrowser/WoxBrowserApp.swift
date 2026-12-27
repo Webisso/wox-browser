@@ -40,10 +40,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !manager.isBackupBusy }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        ProfileManager.confirmDisconnecting(manager.liveTerminals) && ProfileManager.confirmStopping(manager.runningDownloads) ? .terminateNow : .terminateCancel
+        guard !manager.isBackupBusy else { NSSound.beep(); return .terminateCancel }
+        return ProfileManager.confirmDisconnecting(manager.liveTerminals) && ProfileManager.confirmStopping(manager.runningDownloads) ? .terminateNow : .terminateCancel
     }
 
     func applicationWillTerminate(_ notification: Notification) { manager.saveSessions() }

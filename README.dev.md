@@ -94,6 +94,8 @@ Bir adım tutmazsa eski sürüme dokunulmaz. 1.4.0 ve öncesi imzanın sahibine 
 | `Browser.swift` | Sekme listesi, oturum, uyutma zamanlayıcısı |
 | `Profiles.swift` | Profiller, pencereleri ve ayrı depoları |
 | `AppSettings.swift`, `SettingsView.swift` | Ayarlar ve ayarlar penceresi |
+| `BackupFile.swift` | Şifreli yedek dosyası (`.woxyedek`): Apple Encrypted Archive, parola |
+| `Backup.swift`, `BackupSettings.swift` | Yedeğin bölümleri, dışa ve içe aktarma; Ayarlar › Yedekleme |
 | `PasswordLock.swift`, `PasswordStore.swift` | Şifrelerin çipteki anahtarı ve ortak kilidi; profil başına `sifreler.json`, CSV okuma |
 | `PasswordForms.swift`, `PasswordAssist.swift` | Giriş formunu tanıyan betik; sekme başına öneri listesi ve kaydetme sorusu |
 | `PasswordViews.swift` | Öneri listesi, kaydetme bildirimi, `wox://sifreler` |
