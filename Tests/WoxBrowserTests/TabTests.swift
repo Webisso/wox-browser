@@ -151,7 +151,14 @@ import Testing
                 try await Task.sleep(for: .milliseconds(15))
             }
             area.mouseUp(with: mouse(.leftMouseUp, p, w))
-            try await Task.sleep(for: .milliseconds(300))
+            // Yerine kayma animasyonu bitsin; yoğun makinede sabit bir süre yetmeyebilir.
+            var last: [CGRect] = [], still = 0
+            try await eventually("sekmeler durdu") {
+                let now = areas(w).map { $0.convert($0.bounds, to: nil) }
+                still = now == last ? still + 1 : 0
+                last = now
+                return still >= 10
+            }
         }
         try await drag(areas(w)[3], -90)
         #expect(t2.groupID == g && b.tabs.map(\.id) == [t0.id, t1.id, t2.id])
