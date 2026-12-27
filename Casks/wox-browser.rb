@@ -1,6 +1,6 @@
 cask "wox-browser" do
-  version "1.4.0"
-  sha256 "5f2c8fa6c9e385750dfe76c9615a31ec465738fac035ba476156bd44fc568729"
+  version "1.5.0"
+  sha256 "54049bc8ca8657dc9a3023f55f6439827195e959707be8c3385bdeb810123944"
 
   url "https://github.com/Webisso/wox-browser/releases/download/v#{version}/WoxBrowser.dmg"
   name "WoxBrowser"
@@ -19,9 +19,4 @@ cask "wox-browser" do
     "~/Library/Preferences/local.woxbrowser.plist",
     "~/Library/WebKit/local.woxbrowser",
   ]
-
-  caveats <<~TEXT
-    WoxBrowser henüz Apple tarafından onaylanmadığı için ilk açılışta engellenir.
-    Sistem Ayarları > Gizlilik ve Güvenlik bölümünden "Yine de Aç"a bas.
-  TEXT
 end
