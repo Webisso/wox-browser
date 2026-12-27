@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Tarayıcının kendi sayfaları; web sayfası gibi sekmede açılır.
 enum InternalPage: String, CaseIterable {
-    case history = "gecmis", downloads = "indirilenler", lookup = "sorgu", chat = "sohbet", bookmarks = "yer-isaretleri", domains = "domain"
+    case history = "gecmis", downloads = "indirilenler", lookup = "sorgu", chat = "sohbet", bookmarks = "yer-isaretleri", domains = "domain", passwords = "sifreler", ssh = "ssh"
 
     static let scheme = "wox"
 
@@ -29,6 +29,14 @@ enum InternalPage: String, CaseIterable {
         return suffix.map { "\(name).\($0)" } ?? name
     }
 
+    static func sshURL(_ id: SSHServer.ID) -> URL { ssh.url.appending(path: id.uuidString.lowercased()) }
+
+    /// Terminal sekmesinin adresindeki sunucu; sunucu listesinde nil.
+    static func sshID(_ url: URL?) -> SSHServer.ID? {
+        guard let url, Self(url) == .ssh else { return nil }
+        return UUID(uuidString: url.lastPathComponent)
+    }
+
     static func chatURL(_ id: UUID) -> URL { chat.url.appending(path: id.uuidString.lowercased()) }
 
     /// Sohbet sayfasının adresindeki sohbet.
@@ -38,7 +46,7 @@ enum InternalPage: String, CaseIterable {
     }
 
     /// Adresin tanınan bölümü.
-    static func clean(_ url: URL) -> URL? { domain(url).map(lookupURL) ?? searchName(url).map(searchURL) ?? chatID(url).map(chatURL) ?? Self(url)?.url }
+    static func clean(_ url: URL) -> URL? { domain(url).map(lookupURL) ?? searchName(url).map(searchURL) ?? chatID(url).map(chatURL) ?? sshID(url).map(sshURL) ?? Self(url)?.url }
     static func title(_ url: URL) -> String? { domain(url).map { "\($0) sorgusu" } ?? Self(url)?.title }
 
     var title: String {
@@ -49,6 +57,8 @@ enum InternalPage: String, CaseIterable {
         case .chat: "Claude Sohbeti"
         case .bookmarks: "Yer İşaretleri"
         case .domains: "Boş Alan Adı Bul"
+        case .passwords: "Şifreler"
+        case .ssh: "SSH Sunucuları"
         }
     }
 
@@ -60,6 +70,8 @@ enum InternalPage: String, CaseIterable {
         case .chat: "sparkles"
         case .bookmarks: "star"
         case .domains: "globe"
+        case .passwords: "key"
+        case .ssh: "terminal"
         }
     }
 }
@@ -85,7 +97,9 @@ struct InternalPageView: View {
     let tab: Tab
 
     var body: some View {
-        if page == .chat { ChatPage(tab: tab) } else { framed }
+        if page == .chat { ChatPage(tab: tab) }
+        else if let id = InternalPage.sshID(tab.url) { TerminalPage(tab: tab, serverID: id).id(tab.id) }
+        else { framed }
     }
 
     private var framed: some View {
@@ -97,6 +111,8 @@ struct InternalPageView: View {
             case .downloads: DownloadsPage()
             case .lookup: LookupPage(tab: tab, domain: InternalPage.domain(tab.url))
             case .bookmarks: BookmarksPage()
+            case .passwords: PasswordsPage()
+            case .ssh: SSHPage()
             case .domains: DomainSearchPage(tab: tab)
             case .chat: EmptyView()
             }
@@ -134,6 +150,8 @@ struct MainMenuItems: View {
             Button("Yer İşaretlerini Yönet…") { browser.show(.bookmarks) }
         }
         .disabled(browser.isTemporary)
+        Button("Şifreler", systemImage: "key") { browser.show(.passwords) }.disabled(browser.isTemporary)
+        Button("SSH Sunucuları", systemImage: "terminal") { browser.show(.ssh) }
         Button("Çerezler ve Site Verisi", systemImage: "circle.grid.2x2") { manager.showLibrary(.cookies) }
         Divider()
         Menu("Yakınlaştırma: %\(Int((browser.zoom(for: tab.url) * 100).rounded()))", systemImage: "plus.magnifyingglass") {

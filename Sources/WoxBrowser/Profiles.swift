@@ -56,6 +56,8 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     let updater: Updater
     let claude: ClaudeAccount
     let widgets: WidgetData
+    /// Şifrelerin kilidi bütün profillerde ortaktır; bir kez açmak yeter.
+    let passwordLock: PasswordLock
 
     @ObservationIgnored private var openIDs: [Profile.ID] = []
     @ObservationIgnored private(set) var toRemove: [Profile.ID] = []
@@ -66,13 +68,14 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     @ObservationIgnored private var libraryWindow: NSWindow?
     @ObservationIgnored private var libraryID: Profile.ID?
 
-    init(root: URL, vault: KeyVault? = nil) {
+    init(root: URL, vault: KeyVault? = nil, passwordKey: PasswordKey? = nil) {
         self.root = root
         settings = AppSettings(file: JSONFile(url: root.appending(path: "ayarlar.json")))
         blocker = ContentBlocker(settings: settings)
         updater = Updater(settings: settings)
         claude = ClaudeAccount(vault: vault ?? KeychainVault(root: root))
         widgets = WidgetData(file: root.appending(path: "widgetlar.json"))
+        passwordLock = PasswordLock(key: passwordKey ?? ChipKey(file: root.appending(path: "sifre-anahtari")))
         file = JSONFile(url: root.appending(path: "profiller.json"))
         super.init()
         if let saved = file.load(), !saved.profiles.isEmpty {
@@ -131,7 +134,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         if let b = browsers[id] { return b }
         if temporary.contains(where: { $0.id == id }) {
             let b = Browser(settings: settings, isTemporary: true,     // depo yalnızca bellekte
-                            chats: ChatStore(account: claude, settings: settings))
+                            chats: ChatStore(account: claude, settings: settings), ssh: SSHStore(lock: passwordLock))
             blocker.attach(b.configuration.userContentController)
             browsers[id] = b
             return b
@@ -150,6 +153,8 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             start: StartStore(file: JSONFile(url: dir.appending(path: "yeni-sekme.json")),
                               favorites: BookmarkStore(file: JSONFile(url: dir.appending(path: "favoriler.json")))),
             chats: ChatStore(folder: dir.appending(path: "sohbetler"), account: claude, profile: id, settings: settings),
+            passwords: PasswordStore(file: dir.appending(path: "sifreler.json"), lock: passwordLock),
+            ssh: SSHStore(file: dir.appending(path: "ssh.json"), lock: passwordLock),
             configuration: configuration
         )
         if settings.values.historyDays > 0 { b.history.removeOlder(than: .now - Double(settings.values.historyDays) * 86400) }
@@ -444,7 +449,9 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard let id = id(of: sender), let browser = browsers[id], windowIDs(of: owner(id)).count == 1 else { return true }
+        guard let id = id(of: sender), let browser = browsers[id] else { return true }
+        guard Self.confirmDisconnecting(browser.liveTerminals) else { return false }
+        guard windowIDs(of: owner(id)).count == 1 else { return true }
         return Self.confirmStopping(browser.downloads.running.count)
     }
 
@@ -458,6 +465,19 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         a.addButton(withTitle: "Kapat").hasDestructiveAction = true
         return a.runModal() == .alertSecondButtonReturn
     }
+
+    /// Açık SSH bağlantısı varsa sorar; kapanınca sunucuda süren komutlar yarıda kalabilir.
+    static func confirmDisconnecting(_ count: Int) -> Bool {
+        guard count > 0 else { return true }
+        let a = NSAlert()
+        a.messageText = count == 1 ? "SSH bağlantısı açık" : "\(count) SSH bağlantısı açık"
+        a.informativeText = "Kapatırsan bağlantı kesilir, sunucuda çalışan komut yarıda kalabilir."
+        a.addButton(withTitle: "Açık Kalsın")
+        a.addButton(withTitle: "Kapat").hasDestructiveAction = true
+        return a.runModal() == .alertSecondButtonReturn
+    }
+
+    var liveTerminals: Int { browsers.values.reduce(0) { $0 + $1.liveTerminals } }
 
     var runningDownloads: Int { browsers.reduce(0) { sum, b in sum + (owner(b.key) == b.key ? b.value.downloads.running.count : 0) } }
 

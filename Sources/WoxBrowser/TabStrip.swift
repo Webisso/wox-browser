@@ -105,7 +105,7 @@ struct TabStrip: View {
                         drag = nil
                         return manager.tearOff(tab, from: browser, grab: grab)
                     },
-                    onClose: { browser.close(tab) },
+                    onClose: { browser.closeAsking(tab) },
                     menu: { TabMenu.make(for: tab, in: browser, manager) }
                 )
             }

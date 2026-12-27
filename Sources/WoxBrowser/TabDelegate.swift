@@ -42,6 +42,10 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func formEdited(in frame: WKFrameInfo, of webView: WKWebView) { tab?.formEdited(in: frame, of: webView) }
 
+    func passwordForm(_ body: [String: Any], in frame: WKFrameInfo, of webView: WKWebView) {
+        if !isMirror { tab?.assist.received(body, in: frame, of: webView) }
+    }
+
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if !isMirror { tab?.navigationFailed(error) }
     }

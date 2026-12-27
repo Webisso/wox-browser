@@ -20,6 +20,12 @@ final class Browser {
     let settings: AppSettings
     let history: HistoryStore
     let downloads: DownloadStore
+    /// Geçici pencerede yok; orada şifre ne sorulur ne önerilir.
+    let passwords: PasswordStore?
+    /// Profilin SSH sunucuları.
+    let ssh: SSHStore
+    /// Sunucular sayfasında düzenlenen kayıt.
+    var editingServer: SSHServer?
     /// Kapanınca hiçbir şey saklamayan pencere.
     let isTemporary: Bool
     /// Yeni sekme sayfasının görünümü ve favori kartları.
@@ -53,7 +59,7 @@ final class Browser {
     init(sessionFile: JSONFile<Session>? = nil, bookmarks: BookmarkStore = BookmarkStore(),
          favicons: FaviconStore = FaviconStore(), settings: AppSettings = AppSettings(), isTemporary: Bool = false,
          history: HistoryStore = HistoryStore(), downloads: DownloadStore? = nil,
-         zooms: ZoomStore = ZoomStore(), start: StartStore = StartStore(), chats: ChatStore? = nil,
+         zooms: ZoomStore = ZoomStore(), start: StartStore = StartStore(), chats: ChatStore? = nil, passwords: PasswordStore? = nil, ssh: SSHStore = SSHStore(),
          configuration: WKWebViewConfiguration = WebEngine.makeConfiguration(store: .nonPersistent()), adopting tab: Tab? = nil) {
         self.bookmarks = bookmarks
         self.favicons = favicons
@@ -61,6 +67,8 @@ final class Browser {
         self.isTemporary = isTemporary
         self.history = history
         self.downloads = downloads ?? DownloadStore(settings: settings)
+        self.ssh = ssh
+        self.passwords = isTemporary ? nil : passwords
         self.configuration = configuration
         self.zooms = zooms
         self.start = start
@@ -88,7 +96,8 @@ final class Browser {
     /// Aynı profilin yeni penceresi; `tab` verilirse onu alır, yoksa `sessionFile`'daki sekmeleri açar.
     func sibling(sessionFile: JSONFile<Session>?, adopting tab: Tab? = nil) -> Browser {
         Browser(sessionFile: sessionFile, bookmarks: bookmarks, favicons: favicons, settings: settings, isTemporary: isTemporary,
-                history: history, downloads: downloads, zooms: zooms, start: start, chats: chats, configuration: configuration, adopting: tab)
+                history: history, downloads: downloads, zooms: zooms, start: start, chats: chats,
+                passwords: passwords, ssh: ssh, configuration: configuration, adopting: tab)
     }
 
     /// Ortak yer işaretlerinin hataları öndeki pencerede görünür.
@@ -146,13 +155,34 @@ final class Browser {
 
     /// Geçmiş, indirilenler gibi sayfalar: açıksa o sekmeye geçer, boş sekmedeyse onu kullanır.
     func show(_ page: InternalPage) {
-        if let open = tabs.first(where: { $0.internalPage == page }) { return select(open) }
+        if let open = tabs.first(where: { $0.internalPage == page && InternalPage.sshID($0.url) == nil }) { return select(open) }
         if active.url == nil, active.webView == nil { return active.load(page.url) }
         let tab = Tab()
         insert(tab, select: false, inGroup: false)
         tab.load(page.url)
         select(tab)
     }
+
+    /// Sunucuya bağlanır. Açık bir bağlantısı varsa o sekmeye geçer; `another` her zaman yeni oturum açar.
+    func connect(to server: SSHServer, another: Bool = false) {
+        if !another, let open = tabs.first(where: { $0.terminal?.server.id == server.id && $0.terminal?.isLive == true }) { return select(open) }
+        let url = InternalPage.sshURL(server.id)
+        let tab: Tab
+        if (active.url == nil && active.webView == nil) || (active.internalPage == .ssh && active.terminal == nil) { tab = active } else {
+            tab = Tab()
+            insert(tab, select: false, inGroup: false)
+        }
+        tab.load(url)
+        tab.openTerminal()?.start()
+        if tab.id != activeID { select(tab) }
+    }
+
+    /// Kullanıcı sekmeyi kapatmak istedi; açık SSH bağlantısı varsa önce sorar.
+    func closeAsking(_ tab: Tab) {
+        if ProfileManager.confirmDisconnecting(tab.terminal?.state == .connected ? 1 : 0) { close(tab) }
+    }
+
+    var liveTerminals: Int { tabs.count { $0.terminal?.state == .connected } }
 
     /// Sohbeti sekmede açar; zaten açıksa o sekmeye geçer.
     func showChat(_ id: Conversation.ID) {
@@ -207,6 +237,7 @@ final class Browser {
 
     func select(_ tab: Tab) {
         active.lastUsed = .now
+        active.assist.closeMenu()
         if activeID != tab.id { isFinding = false; findFailed = false; showsSiteInfo = false }
         activeID = tab.id
         if let g = group(tab.groupID), g.isCollapsed { edit(g.id) { $0.isCollapsed = false } }
@@ -219,6 +250,7 @@ final class Browser {
         guard let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
         if tabs.count == 1 { newTab() }
         remove(tab, at: index)
+        tab.terminal?.end()
         tab.discardWebView()
     }
 
@@ -299,7 +331,7 @@ final class Browser {
             downloads.cancelAll()
             chats.stopAll()
         }
-        for tab in tabs { tab.discardWebView() }
+        for tab in tabs { tab.terminal?.end(); tab.discardWebView() }
     }
 
     /// Kapatılacak bir şey kalmadı mı? (Tek ve boş/başlangıç sekmesi.)
@@ -387,7 +419,8 @@ final class Browser {
 
     private func installPageScripts() {
         PageWatch.setScripts(on: configuration.userContentController,
-                             extra: [DarkPages.userScript(settings.values), CopyUnlock.userScript(settings.values), Passkeys.userScript].compactMap(\.self))
+                             extra: [DarkPages.userScript(settings.values), CopyUnlock.userScript(settings.values), Passkeys.userScript,
+                                     passwords == nil ? nil : PasswordForms.userScript].compactMap(\.self))
     }
 
     // MARK: Sayfada bul
@@ -450,6 +483,7 @@ final class Browser {
     }
 
     func focusPage() {
+        if let view = active.terminal?.view { view.window?.makeFirstResponder(view); return }
         guard let webView = active.webView else { return }
         webView.window?.makeFirstResponder(webView)
     }

@@ -81,6 +81,8 @@ struct Toolbar: View {
             .help("Ayarlar ve diğer seçenekler")
             .accessibilityLabel("Ayarlar ve diğer seçenekler")
 
+            SSHButton()
+
             IconButton("sparkles", browser.showsChat ? "Claude panelini kapat" : "Claude ile sohbet et", selected: browser.showsChat) { browser.showsChat.toggle() }
         }
         .padding(.horizontal, 8)

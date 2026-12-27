@@ -262,7 +262,9 @@ struct GroupEditor: View {
                 VStack(alignment: .leading, spacing: 10) {
                     action("Gruba Yeni Sekme Ekle", "plus") { browser.newTab(in: id) }
                     action("Grubu Dağıt (sekmeler kalır)", "rectangle.dashed") { browser.ungroup(id) }
-                    action("Grubu ve \(browser.tabs(in: id).count) Sekmeyi Kapat", "xmark") { browser.closeGroup(id) }
+                    action("Grubu ve \(browser.tabs(in: id).count) Sekmeyi Kapat", "xmark") {
+                        if ProfileManager.confirmDisconnecting(browser.tabs(in: id).count { $0.terminal?.state == .connected }) { browser.closeGroup(id) }
+                    }
                 }
             }
             .padding(16)
@@ -329,7 +331,7 @@ enum TabMenu {
         let reload = Self.item("Yenile", "arrow.clockwise") { tab.reload() }
         reload.isEnabled = tab.url != nil && tab.internalPage == nil
         menu.addItem(reload)
-        menu.addItem(Self.item("Sekmeyi Kapat", "xmark") { browser.close(tab) })
+        menu.addItem(Self.item("Sekmeyi Kapat", "xmark") { browser.closeAsking(tab) })
         return menu
     }
 

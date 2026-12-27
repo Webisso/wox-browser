@@ -61,6 +61,8 @@ struct Preferences: Codable, Equatable {
     var showsSearchSuggestions = true
     /// Otomatik düzeltme ve tamamlama; kapalıyken yazılan hiç değişmez.
     var correctsTyping = false
+    /// Giriş yapınca şifreyi kaydetmeyi sorar.
+    var savesPasswords = true
     var theme = Theme.system
     var barPlaces = Set(BarPlace.allCases)
     var barStyle = BarStyle.both
@@ -108,6 +110,7 @@ struct Preferences: Codable, Equatable {
         searchEngine = read(.searchEngine, searchEngine)
         showsSearchSuggestions = read(.showsSearchSuggestions, showsSearchSuggestions)
         correctsTyping = read(.correctsTyping, correctsTyping)
+        savesPasswords = read(.savesPasswords, savesPasswords)
         theme = read(.theme, theme)
         // Önceki sürümlerde tek bir aç/kapa vardı.
         if let old = try? decoder.container(keyedBy: OldKeys.self).decodeIfPresent(Bool.self, forKey: .showsBookmarkBar), !old { barPlaces = [] }

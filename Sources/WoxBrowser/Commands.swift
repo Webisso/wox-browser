@@ -26,6 +26,8 @@ struct BrowserCommands: Commands {
                 .disabled(browser?.isTemporary == true)
             Button("Yer İşaretlerini Dışa Aktar…") { if let browser { BookmarkImporter.export(from: browser) } }
                 .disabled(browser?.isTemporary != false || browser?.bookmarks.items.isEmpty == true)
+            Button("Şifreleri İçe Aktar…") { if let browser { PasswordImporter.run(into: browser) } }
+                .disabled(browser?.isTemporary != false)
         }
         CommandGroup(replacing: .saveItem) {
             Button("Sekmeyi Kapat") { closeTab() }.keyboardShortcut("w")
@@ -76,6 +78,7 @@ struct BrowserCommands: Commands {
             Button("Geçmişi Göster") { browser?.show(.history) }.keyboardShortcut("y").disabled(browser == nil)
             Button("İndirilenler") { browser?.show(.downloads) }
                 .keyboardShortcut("l", modifiers: [.command, .option]).disabled(browser == nil)
+            Button("Şifreler") { browser?.show(.passwords) }.disabled(browser == nil || browser?.isTemporary == true)
             Divider()
             Button("Çerezler") { manager.showLibrary(.cookies) }.disabled(browser == nil)
             Button("Yerel Depo") { manager.showLibrary(.storage) }.disabled(browser == nil)
@@ -102,6 +105,6 @@ struct BrowserCommands: Commands {
             if !manager.isBrowserWindow(key) { return key.performClose(nil) }
         }
         guard let browser = manager.current else { return }
-        if browser.isOnlyFreshTab { manager.closeCurrentWindow() } else { browser.close(browser.active) }
+        if browser.isOnlyFreshTab { manager.closeCurrentWindow() } else { browser.closeAsking(browser.active) }
     }
 }

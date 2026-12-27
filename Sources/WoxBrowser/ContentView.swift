@@ -58,9 +58,11 @@ struct ContentView: View {
         .overlay(alignment: .topTrailing) {
             VStack(alignment: .trailing, spacing: 0) {
                 if browser.isFinding { FindBar(browser: browser) }
+                PasswordOfferView(browser: browser)
                 DownloadNotices(browser: browser)
             }
         }
+        .overlay { PasswordMenu(browser: browser) }
         .overlay(alignment: .bottomTrailing) {
             if let result = browser.toolResult { ToolResultView(browser: browser, result: result) }
         }

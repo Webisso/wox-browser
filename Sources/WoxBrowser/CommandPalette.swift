@@ -176,7 +176,7 @@ enum PaletteItems {
         list.append(command("Sekmeyi Yeni Gruba Ekle", "plus.rectangle.on.folder", "⌥⌘G") { b.startGroup(with: b.active) })
         if b.active.url != nil {
             list += [
-                command("Sekmeyi Kapat", "xmark", "⌘W") { b.close(b.active) },
+                command("Sekmeyi Kapat", "xmark", "⌘W") { DispatchQueue.main.async { b.closeAsking(b.active) } },
                 command("Yenile", "arrow.clockwise", "⌘R") { b.active.reload() },
                 command("Önbelleksiz Yenile", "arrow.clockwise.circle", "⇧⌘R") { b.active.reloadIgnoringCache() },
                 command("Sayfada Bul", "text.magnifyingglass", "⌘F") { DispatchQueue.main.async { b.startFind() } },
@@ -205,6 +205,8 @@ enum PaletteItems {
             command("Sayfaları Karart (Aç/Kapat)", "moon", "⇧⌘D") { b.settings.values.darkPages.toggle() },
             command("Geçmişi Göster", "clock", "⌘Y") { b.show(.history) },
             command("İndirilenler", "arrow.down.circle", "⌥⌘L") { b.show(.downloads) },
+            command("Şifreler", "key") { b.show(.passwords) },
+            command("SSH Sunucuları", "terminal") { b.show(.ssh) },
             command("Alan Adı Sorgula (alt alan adları, DNS, WHOIS, yönlendirme)", "network") { b.lookUpActiveSite() },
             command("Boş Alan Adı Bul (domain ara)", "globe") { b.show(.domains) },
             command("Claude ile Sohbet (paneli aç/kapat)", "sparkles", "⌥⌘A") { b.showsChat.toggle() },
@@ -215,6 +217,9 @@ enum PaletteItems {
             command("Güncellemeleri Denetle", "arrow.triangle.2.circlepath") { m.checkForUpdates() },
             command("Yeni Profil", "person.badge.plus") { m.askForNewProfile() },
         ]
+        list += b.ssh.items.map { s in
+            PaletteItem(id: "ssh-\(s.id)", title: "Bağlan: \(s.displayName)", subtitle: s.address, icon: .symbol("terminal")) { b.connect(to: s) }
+        }
         return list
     }
 

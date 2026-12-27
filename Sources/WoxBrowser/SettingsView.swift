@@ -49,6 +49,7 @@ struct SettingsView: View {
 }
 
 private struct GeneralSettings: View {
+    @Environment(ProfileManager.self) private var manager
     @Bindable var settings: AppSettings
 
     private func chooseFolder() {
@@ -89,6 +90,19 @@ private struct GeneralSettings: View {
                     }
                 }
                 Toggle("Her seferinde nereye kaydedileceğini sor", isOn: $settings.values.asksDownloadLocation)
+            }
+            Section {
+                Toggle("Giriş yapınca şifreyi kaydetmeyi sor", isOn: $settings.values.savesPasswords)
+                LabeledContent("Kayıtlı şifreler") {
+                    Button("Şifreleri Aç") {
+                        guard let browser = manager.current else { return }
+                        browser.show(.passwords)
+                        manager.show(browser)
+                    }
+                    .disabled(manager.current?.isTemporary != false)
+                }
+            } header: { Text("Şifreler") } footer: {
+                Text("Şifrelerin yalnızca bu Mac'te, güvenlik çipine bağlı olarak şifreli durur. İlk kullanımda Touch ID ya da Mac parolan sorulur; Mac kilitlenince yeniden sorulur.")
             }
             Section("Geçmiş") {
                 Toggle("Gezinme geçmişini tut", isOn: $settings.values.savesHistory)

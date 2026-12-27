@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyTheme()
         applyTyping()
         manager.followPageSettings()
+        manager.passwordLock.followScreen()
         manager.openInitialWindows()
         Task { await manager.removeLeftoverStores() }
         Task { await manager.askForUpdateAtLaunch() }
@@ -32,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        ProfileManager.confirmStopping(manager.runningDownloads) ? .terminateNow : .terminateCancel
+        ProfileManager.confirmDisconnecting(manager.liveTerminals) && ProfileManager.confirmStopping(manager.runningDownloads) ? .terminateNow : .terminateCancel
     }
 
     func applicationWillTerminate(_ notification: Notification) { manager.saveSessions() }

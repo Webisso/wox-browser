@@ -43,12 +43,16 @@ final class Tab: Identifiable {
     @ObservationIgnored private var isCheckingSleep = false
 
     @ObservationIgnored weak var browser: Browser?
+    let assist = PasswordAssist()
+    /// SSH sekmesinin bağlantısı; sekme başka pencereye taşınsa da sürer.
+    private(set) var terminal: SSHSession?
     @ObservationIgnored private var observers: [NSKeyValueObservation] = []
     @ObservationIgnored private var delegate: TabDelegate?
 
     init(url: URL? = nil, title: String = "") {
         self.url = url
         self.title = title
+        assist.tab = self
     }
 
     var isSleeping: Bool { webView == nil && url != nil && internalPage == nil && previewFile == nil }
@@ -65,6 +69,10 @@ final class Tab: Identifiable {
     func load(_ url: URL) {
         let wasOwnPage = internalPage != nil || previewFile != nil
         previewFile = nil
+        if let old = terminal, InternalPage.sshID(url) != old.server.id {
+            old.end()
+            terminal = nil
+        }
         if let page = InternalPage(url) {
             discardWebView()
             devices = []
@@ -94,6 +102,18 @@ final class Tab: Identifiable {
         }
         if let webView { Self.open(url, in: webView) }
         syncMirrors()
+    }
+
+    /// Adresteki sunucunun terminali; sunucu silinmişse nil. Kendiliğinden bağlanmaz.
+    @discardableResult
+    func openTerminal() -> SSHSession? {
+        if let terminal { return terminal }
+        guard let browser, let server = InternalPage.sshID(url).flatMap(browser.ssh.item) else { return nil }
+        let new = SSHSession(server: server, store: browser.ssh)
+        new.onOpen = { [weak self] in self?.browser?.newTab(url: $0) }
+        terminal = new
+        rename(server.displayName)
+        return new
     }
 
     /// Uykudaki sekmeyi adresinden yeniden yükler.
@@ -139,6 +159,7 @@ final class Tab: Identifiable {
     private func leaveHTTPError() { if case .http = failure?.problem { failure = nil } }
 
     func reload() {
+        if let terminal { return terminal.restart() }
         if let failed = failure?.url {
             load(failed)
         } else if let url, url.isFileURL, LocalFile.kind(url) != .web {
@@ -301,6 +322,7 @@ final class Tab: Identifiable {
 
     func discardWebView() {
         observers = []
+        assist.reset()
         mirrors.forEach(drop)      // `devices` kalır; uyanınca aynı boyutlar geri gelir
         if let webView { Inspector.close(for: webView) }
         webView?.stopLoading()
@@ -426,6 +448,7 @@ final class Tab: Identifiable {
     }
 
     func pageReplaced() {
+        assist.closeMenu()
         editedFrames.removeAll { $0.webView === webView }
         applyZoom()
         updateSecurity()
