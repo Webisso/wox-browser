@@ -2,6 +2,17 @@
 
 Bu dosyadaki her bölüm, o sürümün GitHub sayfasında ve uygulamadaki güncelleme penceresinde gösterilir.
 
+## 1.6.1
+
+### Yeni
+- Adres kutusundaki yazıyı seçip sekme şeridine sürükle: adresse yeni sekmede açılır, değilse aranır. Sayfadaki bağlantı ve yazılar da sürüklenebilir
+- Adres kutusuna yazılan dosya yolu (`/Users/…/belge.pdf`, `~/belge.pdf`) aranmaz, dosyanın kendisi açılır
+
+### Düzeltilenler
+- Yeni sekmeye yazdığın yazı, başka sekmeye geçip dönünce artık silinmiyor
+- Birden çok pencere açıkken ⌘1, ⌘2, ⌘3 ve menüdeki diğer kısayollar son tıkladığın pencerede çalışır
+- Google Play Console gibi sitelerde açılan pencerelerin zemini saydam kalıp yazıları alttaki sayfaya karışmıyor
+
 ## 1.6.0
 
 ### Yeni
