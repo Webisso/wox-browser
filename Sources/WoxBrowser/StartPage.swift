@@ -89,7 +89,7 @@ struct StartPage: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
             AddressField(
-                tabID: browser.activeID, text: "", focusRequest: 0, browser: browser, suggester: suggester,
+                tab: browser.active, place: .startPage, text: "", focusRequest: 0, browser: browser, suggester: suggester,
                 placeholder: "\(browser.settings.values.searchEngine.name) ile ara veya adres yaz", fontSize: 15,
                 onSubmit: { browser.open(address: $0) },
                 onOpen: { browser.open(bookmark: $0) },

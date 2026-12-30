@@ -118,7 +118,7 @@ Bir adım tutmazsa eski sürüme dokunulmaz. 1.4.0 ve öncesi imzanın sahibine 
 | `Downloads.swift`, `DownloadViews.swift` | İndirmeler ve listesi |
 | `FileDrag.swift` | İndirilen dosyayı sayfaya, şeride ya da başka uygulamaya sürükleme |
 | `AddressField.swift`, `AddressSuggestions.swift` | Adres çubuğu ve altındaki öneriler |
-| `LocalFile.swift` | Yerel dosyaların sekmede gösterimi (WebKit, düz metin ya da Hızlı Bakış) ve şeride bırakma |
+| `LocalFile.swift` | Yerel dosyaların sekmede gösterimi (WebKit, düz metin ya da Hızlı Bakış); dosya, bağlantı ve yazıyı şeride bırakma |
 | `TypingAid.swift` | Otomatik düzeltme ayarı |
 | `LibraryView.swift`, `SiteStorage.swift` | Geçmiş, indirilenler, çerez ve yerel depo pencereleri |
 | `JSONViewer.swift` | JSON ağacı |
@@ -134,6 +134,7 @@ Bir adım tutmazsa eski sürüme dokunulmaz. 1.4.0 ve öncesi imzanın sahibine 
 | `DomainLookup.swift`, `LookupPage.swift` | `wox://sorgu`: alt alan adları, DNS (dig), yönlendirme (curl), WHOIS (whois, olmazsa RDAP) |
 | `DomainSearch.swift`, `DomainSearchPage.swift` | `wox://domain`: boş alan adı arama (RDAP, olmayan uzantılarda WHOIS) |
 | `Subdomains.swift` | Alt alan adı bulucu ve Cloudflare kontrolü |
+| `StyleIf.swift` | CSS `if()` desteği; WebKit kendisi destekleyince kendiliğinden devre dışı kalır |
 | `CopyUnlock.swift` | Kopyalamayı engelleyen sitelerde engeli kaldırır |
 | `QRCode.swift` | Sayfanın QR kodu (PNG, SVG) |
 | `BookmarkDrag.swift` | Yer işaretlerini sürükleme ve klasör listesi |

@@ -42,6 +42,10 @@ final class Tab: Identifiable {
     @ObservationIgnored private var skipsNextVisit = false
     @ObservationIgnored private var isCheckingSleep = false
 
+    /// Yazılıp henüz açılmamış metin; başka sekmeye gidip dönünce kutuda durur.
+    enum DraftPlace { case address, startPage }
+    @ObservationIgnored var drafts: [DraftPlace: String] = [:]
+
     @ObservationIgnored weak var browser: Browser?
     let assist = PasswordAssist()
     /// SSH sekmesinin bağlantısı; sekme başka pencereye taşınsa da sürer.
@@ -71,6 +75,7 @@ final class Tab: Identifiable {
     // MARK: Gezinme
 
     func load(_ url: URL) {
+        drafts = [:]
         let wasOwnPage = internalPage != nil || previewFile != nil
         pendingState = nil
         previewFile = nil
@@ -125,7 +130,9 @@ final class Tab: Identifiable {
     func wake() {
         if webView == nil, let url {
             skipsNextVisit = internalPage == nil      // uyanma yeni bir ziyaret değildir
+            let kept = drafts
             if !restoreState() { load(url) }
+            drafts = kept
             if webView == nil { skipsNextVisit = false }
         }
     }

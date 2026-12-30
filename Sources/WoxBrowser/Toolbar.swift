@@ -28,7 +28,7 @@ struct Toolbar: View {
                         .accessibilityLabel("Ortam: \(environment.name)")
                 }
                 AddressField(
-                    tabID: tab.id,
+                    tab: tab,
                     text: tab.url?.absoluteString ?? "",
                     focusRequest: browser.addressFocusRequest,
                     browser: browser,

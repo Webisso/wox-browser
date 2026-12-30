@@ -4,7 +4,8 @@ import SwiftUI
 /// Adres çubuğu. Tıklanınca veya ⌘L ile tüm metni seçer; Esc yazılanı geri alır.
 /// Tıklayınca ve yazınca önerileri açar; ok tuşlarıyla gezilir.
 struct AddressField: NSViewRepresentable {
-    let tabID: Tab.ID
+    let tab: Tab
+    var place = Tab.DraftPlace.address
     let text: String
     let focusRequest: Int
     let browser: Browser
@@ -15,6 +16,11 @@ struct AddressField: NSViewRepresentable {
     /// Seçilen önerinin adresi.
     let onOpen: (URL) -> Void
     let onCancel: () -> Void
+
+    private var draft: String? {
+        get { tab.drafts[place] }
+        nonmutating set { tab.drafts[place] = newValue }
+    }
 
     private var hint: NSAttributedString {
         NSAttributedString(string: placeholder, attributes: [.font: NSFont.systemFont(ofSize: fontSize), .foregroundColor: NSColor.placeholderTextColor])
@@ -40,6 +46,7 @@ struct AddressField: NSViewRepresentable {
         f.onClick = { [weak f, weak c] in if let f { c?.clicked(f) } }
         f.onLeave = { [weak c] in c?.parent.suggester.close() }
         suggester.onPick = { [weak f, weak c] url in
+            c?.parent.draft = nil
             f?.window?.makeFirstResponder(nil)
             c?.parent.onOpen(url)
         }
@@ -48,22 +55,29 @@ struct AddressField: NSViewRepresentable {
 
     func updateNSView(_ f: Field, context: Context) {
         let c = context.coordinator
-        let tabChanged = c.parent.tabID != tabID
+        let tabChanged = c.parent.tab !== tab
         c.parent = self
         if f.placeholderAttributedString?.string != placeholder { f.placeholderAttributedString = hint }
         // Profil rengine göre yazı rengi de açık/koyu olsun.
         f.appearance = NSAppearance(named: context.environment.colorScheme == .dark ? .darkAqua : .aqua)
         // Kullanıcı yazarken sayfa olayları metni ezmesin; sekme değiştiyse yenile.
         if tabChanged || f.currentEditor() == nil { c.isEdited = false }
-        if !c.isEdited, f.stringValue != text {
-            f.stringValue = text
+        let shown = draft ?? text
+        if !c.isEdited, f.stringValue != shown {
+            f.stringValue = shown
             f.currentEditor()?.selectAll(nil)
         }
         if c.handledFocusRequest != focusRequest {
             c.handledFocusRequest = focusRequest
             DispatchQueue.main.async { f.focusAndSelectAll() }
         } else if tabChanged, f.currentEditor() != nil {
-            DispatchQueue.main.async { f.window?.makeFirstResponder(nil); c.parent.onCancel() }
+            DispatchQueue.main.async {
+                // Odak sekme değiştiği için gidiyor; gelinen sekmede yazılı duran silinmesin.
+                c.isSwitching = true
+                f.window?.makeFirstResponder(nil)
+                c.isSwitching = false
+                c.parent.onCancel()
+            }
         }
     }
 
@@ -133,23 +147,35 @@ struct AddressField: NSViewRepresentable {
         var handledFocusRequest = 0
         /// Kullanıcı bir şey yazdı ve henüz onaylamadı.
         var isEdited = false
+        var isSwitching = false
 
         init(_ parent: AddressField) { self.parent = parent }
 
         func controlTextDidChange(_ n: Notification) {
             isEdited = true
-            if let f = n.object as? NSTextField { parent.suggester.update(f.stringValue, in: parent.browser) }
+            guard let f = n.object as? NSTextField else { return }
+            parent.draft = f.stringValue
+            parent.suggester.update(f.stringValue, in: parent.browser)
         }
 
-        func controlTextDidEndEditing(_ n: Notification) { isEdited = false }
+        func controlTextDidEndEditing(_ n: Notification) {
+            isEdited = false
+            // Açık sayfada başka yere tıklamak yazılandan vazgeçmektir; boş sekmede yazılan durur.
+            guard !isSwitching, !parent.text.isEmpty, parent.draft != nil else { return }
+            parent.draft = nil
+            (n.object as? NSTextField)?.stringValue = parent.text
+        }
+
+        /// Yazılmış ama açılmamış bir şey var mı?
+        private var isTyped: Bool { isEdited || parent.draft != nil }
 
         func clicked(_ f: Field) {
-            if !parent.suggester.isOpen { parent.suggester.update(isEdited ? f.stringValue : "", in: parent.browser) }
+            if !parent.suggester.isOpen { parent.suggester.update(isTyped ? f.stringValue : "", in: parent.browser) }
         }
 
         private func move(_ step: Int, _ f: NSTextField) {
             let s = parent.suggester
-            guard s.isOpen else { return s.update(isEdited ? f.stringValue : "", in: parent.browser) }
+            guard s.isOpen else { return s.update(isTyped ? f.stringValue : "", in: parent.browser) }
             guard let fill = s.move(step) else { return }
             // Boş kutuda gezerken listeden çıkınca sayfanın adresi geri gelir.
             let text = fill.isEmpty ? parent.text : fill
@@ -168,10 +194,12 @@ struct AddressField: NSViewRepresentable {
                 return true
             case #selector(NSResponder.insertNewline(_:)):
                 let text = control.stringValue, picked = parent.suggester.picked
+                parent.draft = nil
                 control.window?.makeFirstResponder(nil)
                 if let picked { parent.onOpen(picked.url) } else { parent.onSubmit(text) }
                 return true
             case #selector(NSResponder.cancelOperation(_:)):
+                parent.draft = nil
                 control.stringValue = parent.text
                 control.window?.makeFirstResponder(nil)
                 parent.onCancel()
