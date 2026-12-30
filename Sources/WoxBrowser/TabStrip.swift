@@ -82,7 +82,7 @@ struct TabStrip: View {
             .frame(height: Self.height)
         }
         .frame(height: Self.height)
-        .modifier(FileDrop(browser: browser))
+        .modifier(FileDrop(browser: browser, takesText: true))
     }
 
     private func view(_ piece: Piece, _ item: StripLayout.Item, _ layout: StripLayout) -> some View {

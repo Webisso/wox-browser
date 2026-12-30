@@ -148,6 +148,48 @@ private final class FakeDrag: NSObject, NSDraggingInfo {
         }
     }
 
+    /// Adres kutusunda seçilip şeride bırakılan yazı yeni sekmede açılır ya da aranır; sayfadan çekilen bağlantı da.
+    @Test func textOnTabStrip() async throws {
+        let site = try Site(["a.html": "<title>A</title>", "b.html": "<title>B</title>"])
+        let b = Browser(); b.active.load(site["a.html"])
+        let w = host(b); defer { w.close() }
+        try await eventually("A") { b.active.title == "A" }
+        let root = w.contentView!, field = try #require(addressBar(in: root))
+        func dropOnStrip(at x: Double, _ fill: (NSPasteboard) -> Void) async throws {
+            let info = FakeDrag(w, files: [])
+            defer { info.draggingPasteboard.releaseGlobally() }
+            fill(info.draggingPasteboard)
+            info.draggingLocation = root.convert(NSPoint(x: x, y: root.isFlipped ? 19 : root.bounds.height - 19), to: nil)
+            func targets(_ v: NSView) -> [NSView] { v.subviews.reversed().flatMap(targets) + (v.registeredDraggedTypes.isEmpty ? [] : [v]) }
+            var over: NSView?
+            try await eventually("şerit yazıyı kabul etmeli") {
+                over = targets(root).first { !($0 is WKWebView) && $0.bounds.contains($0.convert(info.draggingLocation, from: nil)) && $0.draggingEntered(info) != [] }
+                return over != nil
+            }
+            let view = try #require(over)
+            #expect(view.draggingUpdated(info) == .copy)        // kutudaki yazı silinmesin
+            #expect(view.prepareForDragOperation(info) && view.performDragOperation(info))
+            view.concludeDragOperation(info)
+        }
+        b.focusAddress()
+        try await eventually("odak") { field.currentEditor() != nil }
+        for (i, x) in [150.0, 700.0].enumerated() {
+            for (text, expected) in [("ankara hava durumu", "https://www.google.com/search?q=ankara%20hava%20durumu"), (site["b.html"].path, site["b.html"].absoluteString)] {
+                let editor = try #require(field.currentEditor() as? NSTextView ?? { b.focusAddress(); return nil }() ?? { w.makeFirstResponder(field); return field.currentEditor() as? NSTextView }())
+                editor.selectAll(nil); editor.insertText(text, replacementRange: editor.selectedRange()); editor.selectAll(nil)
+                let count = b.tabs.count
+                try await dropOnStrip(at: x) { #expect(editor.writeSelection(to: $0, types: editor.writablePasteboardTypes)) }
+                try await eventually("\(i) \(text) açıldı") { b.tabs.count == count + 1 && b.active.url?.absoluteString == expected }
+                b.close(b.active)
+                #expect(b.active.title == "A")
+            }
+        }
+        try await dropOnStrip(at: 700) { $0.clearContents(); $0.writeObjects([NSURL(string: "https://example.com/x")!]) }
+        try await eventually("bağlantı") { b.tabs.count == 2 && b.active.url?.absoluteString == "https://example.com/x" }
+        try await dropOnStrip(at: 700) { $0.clearContents(); $0.setString("javascript:alert(1)", forType: .string) }
+        try await eventually("aranır") { b.tabs.count == 3 && b.active.url?.host() == "www.google.com" }
+    }
+
     /// Bildirimden çekilen indirme, sayfadaki yükleme alanına gerçek dosya olarak ulaşır; tıklama dosyayı açar.
     @Test func downloadDragsIntoUploadField() async throws {
         let site = try Site(["a.html": "<title>A</title><input type=file id=f style='position:fixed;left:0;top:0;width:100%;height:100%'>", "rapor.txt": "merhaba"])

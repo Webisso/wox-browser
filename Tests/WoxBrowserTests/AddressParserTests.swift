@@ -33,6 +33,19 @@ import Testing
         #expect(AddressParser.url(for: input)?.absoluteString == "https://www.google.com/search?q=\(query)")
     }
 
+    /// Dosya yolları aranmaz, file:// ile açılır.
+    @Test func filePaths() throws {
+        let site = try Site(["PERFOMAXS Revize-Listesi ş.pdf": "x", "a%20b.txt": "x", "it's.txt": "x"]), root = site.root.path
+        func path(_ s: String) -> String? { AddressParser.url(for: s).flatMap { $0.isFileURL ? $0.path : nil } }
+        let file = root + "/PERFOMAXS Revize-Listesi ş.pdf"
+        for text in [file, "  \(file)\n", "'\(file)'", "\"\(file)\"", file.replacing(" ", with: "\\ "), file.replacing(" ", with: "%20")] { #expect(path(text) == file) }
+        #expect(AddressParser.url(for: file)?.absoluteString.hasPrefix("file:///") == true)
+        #expect(path(root + "/a%20b.txt") == root + "/a%20b.txt" && path(root + "/it's.txt") == root + "/it's.txt")
+        #expect(path("/Volumes/yok/olmayan.pdf") == "/Volumes/yok/olmayan.pdf" && path("~/x.txt") == NSHomeDirectory() + "/x.txt")
+        for text in ["// yorum", "'tırnak'", "~", "a/b c"] { #expect(path(text) == nil) }
+        #expect(!AddressSuggester.isSearchable(file) && !AddressSuggester.isSearchable("'\(file)'"))      // yol arama motoruna gitmez
+    }
+
     @Test func empty() { #expect(AddressParser.url(for: "   ") == nil) }
 
     @Test func turkishDomain() {

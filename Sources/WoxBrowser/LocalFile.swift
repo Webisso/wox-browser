@@ -79,9 +79,11 @@ struct FilePreview: NSViewRepresentable {
     static func dismantleNSView(_ v: QLPreviewView, coordinator: ()) { v.close() }
 }
 
-/// Finder'dan bırakılan her dosyayı yeni sekmede açar.
+/// Finder'dan bırakılan her dosyayı yeni sekmede açar. `takesText`: bırakılan bağlantı ve yazı da açılır;
+/// adres olmayan yazı aranır.
 struct FileDrop: ViewModifier {
     let browser: Browser
+    var takesText = false
     @State private var isTargeted = false
 
     func body(content: Content) -> some View {
@@ -92,17 +94,32 @@ struct FileDrop: ViewModifier {
                         .background(.tint.opacity(0.12), in: .rect(cornerRadius: 8)).padding(2).allowsHitTesting(false)
                 }
             }
-            .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
+            .onDrop(of: takesText ? [.fileURL, .url, .plainText] : [.fileURL], isTargeted: $isTargeted) { providers in
+                let engine = browser.settings.values.searchEngine
+                // Bırakılanın içeriği yalnızca bu çağrı sürerken istenebilir; yanıtı sonra gelir.
+                let items = providers.map { (link: Self.load(URL.self, $0), text: takesText ? Self.load(String.self, $0) : nil) }
                 Task {
-                    for p in providers { if let url = await Self.file(p) { browser.newTab(url: url) } }
+                    for i in items {
+                        let link = await i.link?.value, text = await i.text?.value
+                        if let url = Self.target(link: link ?? nil, text: text ?? nil, takesText: takesText, engine: engine) { browser.newTab(url: url) }
+                    }
                 }
                 return !providers.isEmpty
             }
     }
 
-    private static func file(_ provider: NSItemProvider) async -> URL? {
-        await withCheckedContinuation { done in
-            _ = provider.loadObject(ofClass: URL.self) { url, _ in done.resume(returning: url?.isFileURL == true ? url?.standardizedFileURL : nil) }
-        }
+    static func target(link: URL?, text: String?, takesText: Bool, engine: SearchEngine) -> URL? {
+        if let link, link.isFileURL { return link.standardizedFileURL }
+        guard takesText else { return nil }
+        // "javascript:" gibi adresler açılmaz.
+        if let link, ["http", "https"].contains(link.scheme?.lowercased()) { return link }
+        return text.flatMap { AddressParser.url(for: $0.split(whereSeparator: \.isNewline).joined(separator: " "), engine: engine) }
+    }
+
+    private static func load<T: _ObjectiveCBridgeable & Sendable>(_ type: T.Type, _ provider: NSItemProvider) -> Task<T?, Never>? where T._ObjectiveCType: NSItemProviderReading {
+        guard provider.canLoadObject(ofClass: type) else { return nil }
+        let (answers, box) = AsyncStream.makeStream(of: T?.self)
+        _ = provider.loadObject(ofClass: type) { value, _ in box.yield(value); box.finish() }
+        return Task { for await a in answers { return a }; return nil }
     }
 }

@@ -11,8 +11,20 @@ enum AddressParser {
         if ["http://", "https://", "file://", "about:"].contains(where: lower.hasPrefix) {
             return URL(string: text) ?? searchURL(for: text, engine: engine)
         }
+        if let file = filePath(text) { return file }
         if let url = bareAddress(text) { return url }
         return searchURL(for: text, engine: engine)
+    }
+
+    /// "/Users/…/belge.pdf" ve "~/belge.pdf" gibi yollar. Terminalden kopyalanan tırnaklı ve ters bölülü biçimler de olur.
+    private static func filePath(_ text: String) -> URL? {
+        var path = text
+        if let q = path.first, "'\"".contains(q), path.count > 2, path.last == q { path = String(path.dropFirst().dropLast()) }
+        guard path.hasPrefix("/") && !path.hasPrefix("//") || path.hasPrefix("~/") else { return nil }
+        path = (path as NSString).expandingTildeInPath
+        // Olduğu gibi duran dosya önceliklidir; hiçbiri yoksa sekmede "bulunamadı" görünür.
+        let forms = [path, path.replacing(/\\(.)/) { String($0.1) }, path.removingPercentEncoding ?? path]
+        return URL(filePath: forms.first { FileManager.default.fileExists(atPath: $0) } ?? path)
     }
 
     static func searchURL(for query: String, engine: SearchEngine) -> URL? {
