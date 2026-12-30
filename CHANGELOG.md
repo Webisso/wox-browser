@@ -2,6 +2,17 @@
 
 Bu dosyadaki her bölüm, o sürümün GitHub sayfasında ve uygulamadaki güncelleme penceresinde gösterilir.
 
+## 1.7.0
+
+### Yeni
+- Siteleri uygulama olarak yükle: adres çubuğundaki yükle düğmesine ya da dişli › Uygulamalar'a bas. Site kendi penceresinde, kendi Dock simgesiyle açılır; Spotlight'ta da bulunur. Sitelerin kendi "Yükle" düğmeleri de çalışır
+- Siteler Mac'indeki uygulamaları açabilir: giriş yapınca uygulamaya dönen sayfalarda WoxBrowser önce sorar. İstersen o site için bir daha sormaz
+- Ayarlar › Uygulamalar: yüklü siteleri aç ya da kaldır, uygulama açma izinlerini geri al
+
+### Bilmen gerekenler
+- Yüklenen sitenin oturumu tarayıcıdan ayrıdır. Çerezlerin kopyalanır, yine de bazı sitelerde yeniden giriş gerekebilir
+- Yüklenen siteler bildirim gönderemez
+
 ## 1.6.1
 
 ### Yeni

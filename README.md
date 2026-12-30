@@ -30,6 +30,8 @@
 - **Pencere içinde pencere:** Videoyu küçük bir pencerede izlerken başka işine bak.
 - **Yer işaretleri:** Sürükleyerek sırala, klasöre koy. Chrome'dan ya da Safari'den aktarabilir, yöneticisinde arayıp düzenleyebilirsin.
 - **Sana göre yeni sekme:** Rengini, kartlarını ve favorilerini kendin seç.
+- **Siteyi uygulama yap:** Adres çubuğundaki yükle düğmesiyle site kendi penceresi ve Dock simgesiyle açılır. Ayarlar › Uygulamalar'dan kaldırılır.
+- **Uygulamaya geçiş:** Bir site Mac'indeki uygulamayı açmak isterse sorar, istersen o site için hatırlar.
 - **Öneriler:** Adres çubuğu yazarken geçmişinden, yer işaretlerinden ve arama motorundan önerir.
 - **Varsayılan tarayıcı:** Ayarlar › Genel'den seç, başka uygulamalarda tıkladığın bağlantılar burada açılsın.
 - **Dosyalar:** Dosyayı sekme şeridine bırak, sekmede açılsın.

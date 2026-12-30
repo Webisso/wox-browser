@@ -29,6 +29,8 @@ final class Tab: Identifiable {
     private(set) var progress = 0.0
     private(set) var failure: Failure? { didSet { updateSecurity() } }
     private(set) var security = SiteSecurity.hidden
+    /// Sayfa kendini uygulama olarak tanıtıyor (manifesti var).
+    private(set) var isInstallable = false
     private var historyBack = false
     private var historyForward = false
 
@@ -45,6 +47,12 @@ final class Tab: Identifiable {
     /// Yazılıp henüz açılmamış metin; başka sekmeye gidip dönünce kutuda durur.
     enum DraftPlace { case address, startPage }
     @ObservationIgnored var drafts: [DraftPlace: String] = [:]
+
+    /// Bir sayfanın açtığı pencere; kullanıcının açtığı sekme değil.
+    @ObservationIgnored var openedByPage = false
+    /// Uygulama açma sorusu ekranda mı ve en son ne zaman yanıtlandı?
+    @ObservationIgnored var isAskingForApp = false
+    @ObservationIgnored var lastAppRequest: Date?
 
     @ObservationIgnored weak var browser: Browser?
     let assist = PasswordAssist()
@@ -366,6 +374,7 @@ final class Tab: Identifiable {
         isLoading = false
         historyBack = false
         historyForward = false
+        isInstallable = false
     }
 
     // MARK: Uyutma
@@ -471,12 +480,14 @@ final class Tab: Identifiable {
         }
         if skipsNextVisit { skipsNextVisit = false } else { browser.recordVisit(page, title: webView.title ?? "") }
         Task {
+            isInstallable = (try? await webView.callAsyncJavaScript(WebAppManifest.isInstallable, contentWorld: PageWatch.world) as? Bool) == true && self.webView === webView
             let found = try? await webView.callAsyncJavaScript(PageWatch.iconURL, contentWorld: PageWatch.world) as? String
             await browser.favicons.fetch(found.flatMap { URL(string: $0) }, for: page)
         }
     }
 
     func pageReplaced() {
+        isInstallable = false
         assist.closeMenu()
         editedFrames.removeAll { $0.webView === webView }
         applyZoom()

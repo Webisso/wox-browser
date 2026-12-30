@@ -179,6 +179,7 @@ enum PaletteItems {
             list += [
                 command("Sekmeyi Kapat", "xmark", "⌘W") { DispatchQueue.main.async { b.closeAsking(b.active) } },
                 command("Yenile", "arrow.clockwise", "⌘R") { b.active.reload() },
+                command("Siteyi Uygulama Olarak Yükle", "arrow.down.app") { Task { await m.webApps.install(from: b) } },
                 command("Önbelleksiz Yenile", "arrow.clockwise.circle", "⇧⌘R") { b.active.reloadIgnoringCache() },
                 command("Sayfada Bul", "text.magnifyingglass", "⌘F") { DispatchQueue.main.async { b.startFind() } },
                 command("Ekran Boyutları", "ipad.and.iphone", "⌥⌘R") {

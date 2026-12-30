@@ -43,6 +43,7 @@ struct Toolbar: View {
                         .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(.secondary)
                         .help("Gerçek boyuta dön")
                 }
+                if tab.internalPage == nil { WebAppButton(browser: browser, store: manager.webApps) }
                 if !browser.isTemporary, tab.internalPage == nil { StarMenu() }
             }
             .padding(.leading, environment.color == nil && tab.security == .hidden ? 12 : 6)

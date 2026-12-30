@@ -155,6 +155,7 @@ struct MainMenuItems: View {
         .disabled(browser.isTemporary)
         Button("Şifreler", systemImage: "key") { browser.show(.passwords) }.disabled(browser.isTemporary)
         Button("SSH Sunucuları", systemImage: "terminal") { browser.show(.ssh) }
+        IconMenu("Uygulamalar", systemImage: "square.grid.2x2") { WebAppMenuItems(browser: browser, manager: manager) }
         Button("Çerezler ve Site Verisi", systemImage: "circle.grid.2x2") { manager.showLibrary(.cookies) }
         Divider()
         // Yerine − %100 + satırı konur.

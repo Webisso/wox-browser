@@ -24,6 +24,11 @@ final class Browser {
     let passwords: PasswordStore?
     /// Profilin SSH sunucuları.
     let ssh: SSHStore
+    let appLinks: AppLinks
+    /// Yüklü siteler; yüklenmiş bir sitenin kendi penceresinde yok.
+    let webApps: WebAppStore?
+    /// Bu pencere yüklenmiş bir siteye aitse o site.
+    let webApp: WebAppInfo?
     /// Sunucular sayfasında düzenlenen kayıt.
     var editingServer: SSHServer?
     /// Kapanınca hiçbir şey saklamayan pencere.
@@ -82,7 +87,7 @@ final class Browser {
     init(sessionFile: JSONFile<Session>? = nil, bookmarks: BookmarkStore = BookmarkStore(),
          favicons: FaviconStore = FaviconStore(), settings: AppSettings = AppSettings(), isTemporary: Bool = false,
          history: HistoryStore = HistoryStore(), downloads: DownloadStore? = nil,
-         zooms: ZoomStore = ZoomStore(), start: StartStore = StartStore(), chats: ChatStore? = nil, images: ImageStore? = nil, closed: ClosedTabs = ClosedTabs(), passwords: PasswordStore? = nil, ssh: SSHStore = SSHStore(),
+         zooms: ZoomStore = ZoomStore(), start: StartStore = StartStore(), chats: ChatStore? = nil, images: ImageStore? = nil, closed: ClosedTabs = ClosedTabs(), passwords: PasswordStore? = nil, ssh: SSHStore = SSHStore(), appLinks: AppLinks = AppLinks(), webApps: WebAppStore? = nil, webApp: WebAppInfo? = nil,
          configuration: WKWebViewConfiguration = WebEngine.makeConfiguration(store: .nonPersistent()), adopting tab: Tab? = nil) {
         self.bookmarks = bookmarks
         self.favicons = favicons
@@ -91,6 +96,9 @@ final class Browser {
         self.history = history
         self.downloads = downloads ?? DownloadStore(settings: settings)
         self.ssh = ssh
+        self.appLinks = appLinks
+        self.webApps = webApps
+        self.webApp = webApp
         self.passwords = isTemporary ? nil : passwords
         self.configuration = configuration
         self.zooms = zooms
@@ -122,7 +130,7 @@ final class Browser {
     func sibling(sessionFile: JSONFile<Session>?, adopting tab: Tab? = nil) -> Browser {
         Browser(sessionFile: sessionFile, bookmarks: bookmarks, favicons: favicons, settings: settings, isTemporary: isTemporary,
                 history: history, downloads: downloads, zooms: zooms, start: start, chats: chats, images: images, closed: closed,
-                passwords: passwords, ssh: ssh, configuration: configuration, adopting: tab)
+                passwords: passwords, ssh: ssh, appLinks: appLinks, webApps: webApps, configuration: configuration, adopting: tab)
     }
 
     /// Ortak yer işaretlerinin hataları öndeki pencerede görünür.
@@ -299,6 +307,7 @@ final class Browser {
     /// Bir sayfanın açtığı yeni pencereyi sekme olarak alır.
     func adopt(_ webView: WKWebView, url: URL?) {
         let tab = Tab(url: url)
+        tab.openedByPage = true
         tab.attach(webView)
         insert(tab, select: true, inGroup: true)
     }
@@ -519,7 +528,8 @@ final class Browser {
     private func installPageScripts() {
         PageWatch.setScripts(on: configuration.userContentController,
                              extra: [DarkPages.userScript(settings.values), CopyUnlock.userScript(settings.values), Passkeys.userScript, StyleIf.userScript,
-                                     passwords == nil ? nil : PasswordForms.userScript].compactMap(\.self))
+                                     passwords == nil ? nil : PasswordForms.userScript, webApp == nil ? nil : WebAppInfo.standaloneScript].compactMap(\.self)
+                                 + (webApps == nil ? [] : InstallPrompt.scripts))
     }
 
     // MARK: Sayfada bul
@@ -577,6 +587,13 @@ final class Browser {
     @ObservationIgnored let suggester = AddressSuggester()
 
     func open(address text: String) {
+        if let link = appLinks.typed(text), let app = appLinks.find(link) {
+            let window = active.webView?.window ?? NSApp?.keyWindow
+            Task {
+                if await appLinks.ask(.init(url: link, site: nil, app: app), window) != .cancel { try? await appLinks.launch(link, app) }
+            }
+            return
+        }
         guard let url = AddressParser.url(for: text, engine: settings.values.searchEngine) else { return }
         active.load(url)
     }

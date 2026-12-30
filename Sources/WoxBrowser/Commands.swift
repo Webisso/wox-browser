@@ -93,6 +93,8 @@ struct BrowserCommands: Commands {
                 .keyboardShortcut("a", modifiers: [.command, .shift]).disabled(browser == nil)
             Button(browser?.showsSpeed == true ? "Hız Testini Kapat" : "İnternet Hız Testi", systemImage: "speedometer") { manager.front?.showsSpeed.toggle() }.disabled(browser == nil)
             Divider()
+            IconMenu("Uygulamalar", systemImage: "square.grid.2x2") { WebAppMenuItems(browser: browser, manager: manager, front: { manager.front }) }
+            Divider()
             PageToolsMenuItems(browser: browser, manager: manager, front: { manager.front })
         }
         IconCommandMenu("Geliştirici") {

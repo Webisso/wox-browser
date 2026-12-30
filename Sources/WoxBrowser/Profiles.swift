@@ -61,6 +61,10 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     let widgets: WidgetData
     /// Şifrelerin kilidi bütün profillerde ortaktır; bir kez açmak yeter.
     let passwordLock: PasswordLock
+    /// Sormadan uygulama açabilen siteler.
+    let appLinks: AppLinks
+    /// Uygulama olarak yüklenmiş siteler.
+    let webApps: WebAppStore
 
     @ObservationIgnored private var openIDs: [Profile.ID] = []
     @ObservationIgnored private(set) var toRemove: [Profile.ID] = []
@@ -82,6 +86,8 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         wiro = WiroAccount(vault: wiroVault ?? KeychainVault(root: root, name: "Wiro API"))
         speed = SpeedTest(file: JSONFile(url: root.appending(path: "hiz-testi.json")))
         widgets = WidgetData(file: root.appending(path: "widgetlar.json"))
+        appLinks = AppLinks(file: JSONFile(url: root.appending(path: "uygulama-izinleri.json")))
+        webApps = WebAppStore(root: root)
         passwordLock = PasswordLock(key: passwordKey ?? ChipKey(file: root.appending(path: "sifre-anahtari")))
         file = JSONFile(url: root.appending(path: "profiller.json"))
         super.init()
@@ -165,6 +171,8 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             images: ImageStore(folder: dir.appending(path: "gorseller"), account: wiro, profile: id, settings: settings),
             passwords: PasswordStore(file: dir.appending(path: "sifreler.json"), lock: passwordLock),
             ssh: SSHStore(file: dir.appending(path: "ssh.json"), lock: passwordLock),
+            appLinks: appLinks,
+            webApps: webApps,
             configuration: configuration
         )
         if settings.values.historyDays > 0 { b.history.removeOlder(than: .now - Double(settings.values.historyDays) * 86400) }

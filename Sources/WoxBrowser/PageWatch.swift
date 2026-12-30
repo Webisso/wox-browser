@@ -17,6 +17,7 @@ enum PageWatch {
     static func install(on controller: WKUserContentController) {
         controller.add(Handler(), contentWorld: world, name: "wox")
         PasswordForms.install(on: controller)
+        InstallPrompt.install(on: controller)
         setScripts(on: controller, extra: [])
     }
 

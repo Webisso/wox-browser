@@ -40,6 +40,12 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
         if !isMirror { tab?.pageFinished() }
     }
 
+    /// Sitenin kendi "Yükle" düğmesine basıldı.
+    func installRequested() async -> Bool {
+        guard !isMirror, let tab, let browser = tab.browser, browser.activeID == tab.id else { return false }
+        return await browser.webApps?.install(from: browser) ?? false
+    }
+
     func formEdited(in frame: WKFrameInfo, of webView: WKWebView) { tab?.formEdited(in: frame, of: webView) }
 
     func passwordForm(_ body: [String: Any], in frame: WKFrameInfo, of webView: WKWebView) {
@@ -59,17 +65,15 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-        guard let url = action.request.url, let scheme = url.scheme?.lowercased() else { return .allow }
+        guard let url = action.request.url, url.scheme != nil else { return .allow }
 
-        // mailto:, tel: gibi adresler: yalnızca kullanıcı tıkladıysa ilgili uygulamaya devret.
-        let ownSchemes: Set = ["about", "blob", "data", "javascript"]
-        if !ownSchemes.contains(scheme), !WKWebView.handlesURLScheme(scheme) {
-            if action.navigationType == .linkActivated { NSWorkspace.shared.open(url) }
+        if AppLinks.isExternal(url) {
+            openInApp(url, action)
             return .cancel
         }
         if action.shouldPerformDownload { return .download }
         if action.navigationType == .linkActivated, action.modifierFlags.contains(.command) {
-            tab?.browser?.newTab(url: url, select: false)
+            if let app = tab?.browser?.webApp { app.openInBrowser(url) } else { tab?.browser?.newTab(url: url, select: false) }
             return .cancel
         }
         if !isMirror, action.targetFrame?.isMainFrame == true, PageProblem.isBlockedPort(url) {
@@ -82,6 +86,15 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
             return .cancel
         }
         return .allow
+    }
+
+    private func openInApp(_ url: URL, _ action: WKNavigationAction) {
+        guard !isMirror else { return }
+        // WebKit, bildirdiğinin aksine kaynak çerçeveyi boş bırakabiliyor.
+        let source = (action.value(forKey: "sourceFrame") as? WKFrameInfo)
+        let origin = source?.securityOrigin
+        let isForeign = source?.isMainFrame == false && origin?.host != tab?.webView?.url?.host()
+        tab?.openInApp(url, from: origin, isClick: action.navigationType == .linkActivated && source?.isMainFrame != false, inForeignFrame: isForeign)
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
@@ -124,6 +137,15 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url, AppLinks.isExternal(url) {
+            openInApp(url, action)
+            return nil
+        }
+        // Yüklü sitede dışarı giden bağlantı tarayıcıda açılır; betikle açılan giriş pencereleri burada kalır.
+        if let app = tab?.browser?.webApp, let url = action.request.url, action.navigationType == .linkActivated, !app.contains(url) {
+            app.openInBrowser(url)
+            return nil
+        }
         // WebKit sayfayı bu görünüme kendisi yükler; aynı configuration kullanılmak zorunda.
         let new = WebEngine.makeWebView(configuration: configuration)
         tab?.browser?.adopt(new, url: action.request.url)

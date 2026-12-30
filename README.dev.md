@@ -41,6 +41,7 @@ open -n dist/WoxBrowser.app --args -dataDir /tmp/wox-deneme
 
 - `sifre-anahtari` silinirse kayıtlı şifreler bir daha açılamaz; dosya yalnızca oluşturulduğu Mac'in çipinde işe yarar
 - `~/Library/Application Support/WoxBrowser`: `ayarlar.json`, `profiller.json` ve her profil için `profiller/<kimlik>/`
+- `~/Applications/<site>.app`: yüklü siteler. Her biri tarayıcının ad-hoc imzalı bir kopyasıdır, `Info.plist`'indeki `WoxWebApp` hangi site olduğunu söyler. Çerezleri kendi paket kimliğiyle ayrı durur; tarayıcı sürümü değişince açılışta yenilenirler
 - `~/Library/WebKit/local.woxbrowser`: sitelerin çerezleri ve verileri, her profil için ayrı
 
 ## Katkı
@@ -103,6 +104,10 @@ Bir adım tutmazsa eski sürüme dokunulmaz. 1.4.0 ve öncesi imzanın sahibine 
 | `PseudoTerminal.swift`, `SSHSession.swift` | Sanal terminalde `/usr/bin/ssh`; soruların ve şifrenin `SSH_ASKPASS` ile iletilmesi |
 | `SSHStore.swift`, `SSHViews.swift` | Profil başına `ssh.json`; araç çubuğu listesi, `wox://ssh`, terminal sekmesi |
 | `DefaultBrowser.swift` | Varsayılan tarayıcı olma; bağlantılar `ProfileManager.openFromOutside` ile açılır |
+| `AppLinks.swift` | Sitelerin Mac uygulamalarını açması (`slack://` gibi): soru, site başına izin |
+| `WebApp.swift` | Uygulama olarak yüklenen site: manifest okuma, `beforeinstallprompt`, `display-mode` |
+| `WebAppStore.swift` | Site uygulamalarını (`~/Applications`) oluşturma, imzalama, güncelleme, kaldırma; simge, düğme ve ayarlar |
+| `WebAppMode.swift` | Programın girişi; yüklenmiş bir sitenin `.app`'i olarak açılınca tarayıcı yerine tek siteli pencere |
 | `Passkeys.swift` | Apple izni yokken passkey desteğini sayfalardan gizler |
 | `Tab.swift` | Tek sekme: yükleme, uyutma kararı |
 | `TabDelegate.swift` | WebKit olayları, yeni pencere, sayfa uyarıları |

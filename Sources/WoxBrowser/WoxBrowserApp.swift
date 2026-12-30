@@ -1,6 +1,5 @@
 import SwiftUI
 
-@main
 struct WoxBrowserApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
 
@@ -27,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         waiting = nil
         manager.openFromOutside(urls)
         Task { await manager.removeLeftoverStores() }
+        Task { await manager.webApps.updateOutdated() }
         Task { await manager.askForUpdateAtLaunch() }
     }
 
@@ -34,6 +34,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         if waiting != nil { waiting! += urls } else { manager.openFromOutside(urls) }
     }
+
+    /// Yüklü uygulamalar Finder'dan silinmiş olabilir.
+    func applicationDidBecomeActive(_ notification: Notification) { manager.webApps.reload() }
 
     func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows visible: Bool) -> Bool {
         if !visible { manager.openInitialWindows() }
