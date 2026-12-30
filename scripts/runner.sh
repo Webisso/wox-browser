@@ -23,7 +23,8 @@ sys.exit(1) if other else print(len(runs))'
 one() {
   local log pid
   log=$(mktemp)
-  "$runner/run.sh" --once > >(tee "$log") 2>&1 &
+  # İş sürerken Mac uyursa GitHub bağlantıyı kopmuş sayar.
+  caffeinate -is "$runner/run.sh" --once > >(tee "$log") 2>&1 &
   pid=$!
   for _ in $(seq 60); do
     sleep 2
