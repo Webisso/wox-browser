@@ -518,7 +518,7 @@ final class Browser {
 
     private func installPageScripts() {
         PageWatch.setScripts(on: configuration.userContentController,
-                             extra: [DarkPages.userScript(settings.values), CopyUnlock.userScript(settings.values), Passkeys.userScript,
+                             extra: [DarkPages.userScript(settings.values), CopyUnlock.userScript(settings.values), Passkeys.userScript, StyleIf.userScript,
                                      passwords == nil ? nil : PasswordForms.userScript].compactMap(\.self))
     }
 
