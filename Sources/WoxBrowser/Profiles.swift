@@ -532,6 +532,10 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         windows.first { $0.value === window as? NSWindow }?.key
     }
 
+    /// Klavyenin o an yazdığı pencere. Menü çubuğu bunu tuşa basılınca sorar: SwiftUI menüyü geç yenilediği için
+    /// menünün kurulduğu andaki pencere artık öndeki olmayabilir.
+    var front: Browser? { id(of: NSApp.keyWindow?.sheetParent ?? NSApp.keyWindow).flatMap { browsers[$0] } ?? current }
+
     func isBrowserWindow(_ window: NSWindow) -> Bool { id(of: window) != nil }
 
     func closeCurrentWindow() { currentWindow.flatMap { windows[$0] }?.performClose(nil) }

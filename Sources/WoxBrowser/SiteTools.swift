@@ -113,33 +113,35 @@ enum SiteData {
 /// Hem menü çubuğundaki Geliştirici menüsü hem araç çubuğundaki düğme bunu gösterir.
 struct DeveloperMenuItems: View {
     let browser: Browser?
-    /// Kısayollar yalnızca menü çubuğundaki kopyada tanımlanır.
-    var hasShortcuts = false
+    /// Menü çubuğundaki kopyada verilir: komut, basıldığı anda öndeki pencereye gider. Kısayollar da yalnızca orada tanımlanır.
+    var front: (() -> Browser?)?
+    private var hasShortcuts: Bool { front != nil }
+    private var target: Browser? { front.map { $0() } ?? browser }
 
     var body: some View {
         let tab = browser?.active
         let isWeb = ["http", "https"].contains(tab?.url?.scheme?.lowercased())
-        Button("Web Denetçisi", systemImage: "hammer") { if let w = tab?.webView { Inspector.toggle(for: w) } }
+        Button("Web Denetçisi", systemImage: "hammer") { if let w = target?.active.webView { Inspector.toggle(for: w) } }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut("i", modifiers: [.command, .option]) : nil)
             .disabled(tab?.webView == nil)
-        Button("Önbelleksiz Yenile", systemImage: "arrow.clockwise") { tab?.reloadIgnoringCache() }
+        Button("Önbelleksiz Yenile", systemImage: "arrow.clockwise") { target?.active.reloadIgnoringCache() }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut("r", modifiers: [.command, .shift]) : nil)
             .disabled(tab?.url == nil)
-        Button("Ekran Boyutları", systemImage: "macbook.and.iphone") { tab?.setDevices(tab?.devices.isEmpty == true ? [.phone, .tablet, .laptop] : []) }
+        Button("Ekran Boyutları", systemImage: "macbook.and.iphone") { let tab = target?.active; tab?.setDevices(tab?.devices.isEmpty == true ? [.phone, .tablet, .laptop] : []) }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut("r", modifiers: [.command, .option]) : nil)
             .disabled(tab?.webView == nil)
-        Button("Sayfa Hızı (Lighthouse)…", systemImage: "gauge.with.needle") { browser?.measurePage() }.disabled(browser == nil)
+        Button("Sayfa Hızı (Lighthouse)…", systemImage: "gauge.with.needle") { target?.measurePage() }.disabled(browser == nil)
         Divider()
         Group {
-            Button("Bu Sitenin Önbelleğini Sil ve Yenile", systemImage: "arrow.triangle.2.circlepath") { if let browser { SiteData.confirmAndDelete(.cache, in: browser) } }
-            Button("Bu Sitenin Çerezlerini Sil…", systemImage: "circle.grid.2x2") { if let browser { SiteData.confirmAndDelete(.cookies, in: browser) } }
-            Button("Bu Sitenin Bütün Verisini Sil…", systemImage: "trash") { if let browser { SiteData.confirmAndDelete(.everything, in: browser) } }
+            Button("Bu Sitenin Önbelleğini Sil ve Yenile", systemImage: "arrow.triangle.2.circlepath") { if let browser = target { SiteData.confirmAndDelete(.cache, in: browser) } }
+            Button("Bu Sitenin Çerezlerini Sil…", systemImage: "circle.grid.2x2") { if let browser = target { SiteData.confirmAndDelete(.cookies, in: browser) } }
+            Button("Bu Sitenin Bütün Verisini Sil…", systemImage: "trash") { if let browser = target { SiteData.confirmAndDelete(.everything, in: browser) } }
         }
         .disabled(!isWeb)
         Divider()
         Group {
-            Button("Boş Alan Adı Bul", systemImage: "magnifyingglass") { browser?.show(.domains) }
-            Button("Alan Adı Sorgula", systemImage: "network") { browser?.lookUpActiveSite() }
+            Button("Boş Alan Adı Bul", systemImage: "magnifyingglass") { target?.show(.domains) }
+            Button("Alan Adı Sorgula", systemImage: "network") { target?.lookUpActiveSite() }
         }
         .disabled(browser == nil)
         if let browser, let key = SiteEnvironment.key(tab?.url), isWeb {

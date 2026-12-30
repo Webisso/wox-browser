@@ -6,31 +6,33 @@ import WebKit
 struct PageToolsMenuItems: View {
     let browser: Browser?
     let manager: ProfileManager
-    /// Kısayollar yalnızca menü çubuğundaki kopyada tanımlanır.
-    var hasShortcuts = false
+    /// Menü çubuğundaki kopyada verilir: komut, basıldığı anda öndeki pencereye gider. Kısayollar da yalnızca orada tanımlanır.
+    var front: (() -> Browser?)?
+    private var hasShortcuts: Bool { front != nil }
+    private var target: Browser? { front.map { $0() } ?? browser }
 
     var body: some View {
         let url = browser?.active.url
         @Bindable var settings = manager.settings
         Group {
-            Button("Ekran Görüntüsü: Görünen Alan", systemImage: "camera.viewfinder") { browser?.capture(.visible) }
-            Button("Ekran Görüntüsü: Tam Sayfa", systemImage: "arrow.up.and.down.text.horizontal") { browser?.capture(.fullPage) }
+            Button("Ekran Görüntüsü: Görünen Alan", systemImage: "camera.viewfinder") { target?.capture(.visible) }
+            Button("Ekran Görüntüsü: Tam Sayfa", systemImage: "arrow.up.and.down.text.horizontal") { target?.capture(.fullPage) }
                 .keyboardShortcut(hasShortcuts ? KeyboardShortcut("s", modifiers: [.command, .shift]) : nil)
-            Button("Ekran Görüntüsü: Öğe Seç", systemImage: "cursorarrow.rays") { browser?.capture(.element) }
+            Button("Ekran Görüntüsü: Öğe Seç", systemImage: "cursorarrow.rays") { target?.capture(.element) }
                 .keyboardShortcut(hasShortcuts ? KeyboardShortcut("s", modifiers: [.command, .option]) : nil)
-            Button("Videoyu Pencere İçinde Pencere Yap", systemImage: "pip.enter") { browser?.togglePictureInPicture() }
+            Button("Videoyu Pencere İçinde Pencere Yap", systemImage: "pip.enter") { target?.togglePictureInPicture() }
                 .keyboardShortcut(hasShortcuts ? KeyboardShortcut("p", modifiers: [.command, .option]) : nil)
             Divider()
-            Button("Renk Seç", systemImage: "eyedropper") { browser?.pickColor() }
-            Button("Yazı Tipi Bilgisi", systemImage: "textformat") { browser?.showOverlay(.font) }
-            Button("Cetvel", systemImage: "ruler") { browser?.showOverlay(.ruler) }
-            Button("Formu Örnek Bilgilerle Doldur", systemImage: "square.and.pencil") { browser?.fillForm() }
+            Button("Renk Seç", systemImage: "eyedropper") { target?.pickColor() }
+            Button("Yazı Tipi Bilgisi", systemImage: "textformat") { target?.showOverlay(.font) }
+            Button("Cetvel", systemImage: "ruler") { target?.showOverlay(.ruler) }
+            Button("Formu Örnek Bilgilerle Doldur", systemImage: "square.and.pencil") { target?.fillForm() }
         }
         .disabled(browser?.active.webView == nil)
-        Button("Sayfanın QR Kodu…", systemImage: "qrcode") { browser?.showQR() }.disabled(!["http", "https"].contains(url?.scheme?.lowercased()))
+        Button("Sayfanın QR Kodu…", systemImage: "qrcode") { target?.showQR() }.disabled(!["http", "https"].contains(url?.scheme?.lowercased()))
         Divider()
         if let site = SiteEnvironment.key(url) {
-            Toggle("Kopyalamaya İzin Ver: \(site)", systemImage: "doc.on.doc", isOn: Binding { CopyUnlock.applies(to: url, settings.values) } set: { _ in browser?.toggleCopyUnlock() })
+            Toggle("Kopyalamaya İzin Ver: \(site)", systemImage: "doc.on.doc", isOn: Binding { CopyUnlock.applies(to: url, settings.values) } set: { _ in target?.toggleCopyUnlock() })
                 .disabled(settings.values.unlocksCopyEverywhere)
         }
         Toggle("Kopyalamaya Her Sitede İzin Ver", systemImage: "doc.on.doc.fill", isOn: $settings.values.unlocksCopyEverywhere)
@@ -66,7 +68,7 @@ struct PageToolsMenuItems: View {
         edit(&manager.settings.values)
         Task {
             await manager.blocker.refresh()
-            if browser?.active.isSleeping == false { browser?.active.reload() }
+            if target?.active.isSleeping == false { target?.active.reload() }
         }
     }
 }

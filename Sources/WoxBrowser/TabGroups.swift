@@ -285,22 +285,25 @@ struct GroupEditor: View {
 /// Seçili sekmenin grup işlemleri (menü çubuğu ve ayarlar düğmesi).
 struct TabGroupMenuItems: View {
     let browser: Browser?
-    var hasShortcuts = false
+    /// Menü çubuğundaki kopyada verilir: komut, basıldığı anda öndeki pencereye gider. Kısayollar da yalnızca orada tanımlanır.
+    var front: (() -> Browser?)?
+    private var hasShortcuts: Bool { front != nil }
+    private var target: Browser? { front.map { $0() } ?? browser }
 
     var body: some View {
         let tab = browser?.active
-        Button("Sekmeyi Yeni Gruba Ekle", systemImage: "plus.rectangle.on.folder") { if let browser, let tab { browser.startGroup(with: tab) } }
+        Button("Sekmeyi Yeni Gruba Ekle", systemImage: "plus.rectangle.on.folder") { if let browser = target { browser.startGroup(with: browser.active) } }
             .keyboardShortcut(hasShortcuts ? KeyboardShortcut("g", modifiers: [.command, .option]) : nil)
             .disabled(tab == nil)
         IconMenu("Sekmeyi Gruba Ekle", systemImage: "folder") {
             ForEach((browser?.groups ?? []).filter { $0.id != tab?.groupID }) { g in
-                Button { if let browser, let tab { browser.move(tab, toGroup: g.id) } } label: {
+                Button { if let browser = target { browser.move(browser.active, toGroup: g.id) } } label: {
                     Label { Text(g.displayName) } icon: { FolderColor.menuImage("circle.fill", g.color) }
                 }
             }
         }
         .disabled(browser?.groups.contains { $0.id != tab?.groupID } != true)
-        Button("Sekmeyi Gruptan Çıkar", systemImage: "folder.badge.minus") { if let browser, let tab { browser.move(tab, toGroup: nil) } }
+        Button("Sekmeyi Gruptan Çıkar", systemImage: "folder.badge.minus") { if let browser = target { browser.move(browser.active, toGroup: nil) } }
             .disabled(tab?.groupID == nil)
     }
 }
