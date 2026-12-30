@@ -1,7 +1,7 @@
 #!/bin/bash
 # Yeni sürüm çıkarır: ./scripts/release.sh 1.1.0
 # Önce CHANGELOG.md'ye "## 1.1.0" başlığıyla notları yaz. Etiket gönderilince GitHub Actions
-# DMG'yi derler, sürüm sayfasını açar ve Homebrew tarifini günceller.
+# bu Mac'te (scripts/runner.sh) DMG'yi derler, imzalar, sürüm sayfasını açar ve Homebrew tarifini günceller.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 v="${1:-}"; plist=Support/Info.plist
@@ -25,3 +25,4 @@ git tag -a "v$v" -m "WoxBrowser $v"
 WOX_TESTED=1 git push origin main
 WOX_TESTED=1 git push origin "v$v"
 echo "Gönderildi. İlerleme: https://github.com/Webisso/wox-browser/actions"
+scripts/runner.sh

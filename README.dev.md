@@ -70,7 +70,7 @@ Betik testleri çalıştırır, sürüm numarasını yazar, `v1.1.0` etiketini g
 
 ### İmza ve Apple onayı
 
-Sürüm kendi Mac'imizde derlenir; gizli hiçbir şey GitHub'da durmaz. O Mac'te bir kez gerekenler:
+Sürüm ve `main` derlemesi kendi Mac'imizde çalışır; gizli hiçbir şey GitHub'da durmaz. `release.sh` işi bitirmek için runner'ı kendisi açar; bekleyen başka iş kaldıysa `./scripts/runner.sh`. Runner sürekli açık bırakılmaz: depo herkese açık, başkasının çekme isteği bu Mac'te kod çalıştırabilir. O Mac'te bir kez gerekenler:
 
 - Anahtar Zinciri'nde `Developer ID Application: Webisso LLC (7G26V976NQ)` sertifikası ve özel anahtarı
 - Onay servisi girişi: `xcrun notarytool store-credentials wox-notary --team-id 7G26V976NQ`

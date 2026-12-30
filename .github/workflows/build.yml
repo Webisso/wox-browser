@@ -9,12 +9,14 @@ permissions:
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
-env:
-  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
 jobs:
   paket:
-    runs-on: macos-26
+    # Kendi gönderimlerimiz bu Mac'te derlenir (scripts/runner.sh). Çekme istekleri başkasının kodudur,
+    # imza sertifikasının durduğu Mac'e alınmaz; GitHub'ın makinesinde çalışır.
+    runs-on: ${{ github.event_name == 'pull_request' && 'macos-26' || 'self-hosted' }}
     timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: ${{ github.event_name == 'pull_request' && '/Applications/Xcode_26.6.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}
     steps:
       - uses: actions/checkout@v5
       - name: DMG derle
