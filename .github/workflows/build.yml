@@ -23,7 +23,7 @@ jobs:
         run: |
           set -o pipefail
           ./build.sh dmg 2>&1 | tee build.log
-          lipo dist/WoxBrowser.app/Contents/MacOS/WoxBrowser -verify_arch arm64 x86_64
+          for arch in arm64 x86_64; do lipo dist/WoxBrowser.app/Contents/MacOS/WoxBrowser -verify_arch $arch; done
       - name: Derleme hatalarını özetle
         if: failure()
         run: |
