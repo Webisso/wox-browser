@@ -2,6 +2,14 @@
 
 Bu dosyadaki her bölüm, o sürümün GitHub sayfasında ve uygulamadaki güncelleme penceresinde gösterilir.
 
+## 1.7.1
+
+### Düzeltildi
+- VPN açılıp kapanınca açık siteler eski bağlantıdan devam ediyor, gerçek IP adresini görebiliyordu. Artık VPN'i açtıktan birkaç saniye sonra sayfayı yenilemek yeter; oturumların açık kalır
+
+### Bilmen gerekenler
+- Süren indirme varsa siteler VPN'e indirme bitince geçer
+
 ## 1.7.0
 
 ### Yeni
