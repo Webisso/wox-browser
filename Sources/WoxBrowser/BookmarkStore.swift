@@ -18,6 +18,8 @@ struct Bookmark: Codable, Identifiable, Equatable {
     }
     /// Klasörün içindeki (alt klasörler dahil) adres sayısı.
     var linkCount: Int { children?.reduce(0) { $0 + $1.linkCount } ?? 1 }
+    /// Aynı adresler, göründükleri sırayla.
+    var links: [URL] { children?.flatMap(\.links) ?? url.map { [$0] } ?? [] }
 
     static func link(_ title: String, _ url: URL) -> Bookmark { Bookmark(title: title, url: url) }
     static func folder(_ title: String, _ children: [Bookmark] = []) -> Bookmark { Bookmark(title: title, children: children) }

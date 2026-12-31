@@ -78,6 +78,26 @@ struct BookmarkEditor {
         if let url, url != b.url { store.setURL(b.id, url) }
     }
 
+    /// Bu kadar sekmeden çoğu açılmadan önce sorulur.
+    static let openAllLimit = 15
+
+    /// Klasördeki (alt klasörler dahil) her adresi arka planda, klasördeki sırasıyla açar.
+    static func openAll(_ b: Bookmark, in browser: Browser, confirm: @MainActor (Int) -> Bool = askOpenAll) {
+        let urls = b.links
+        guard urls.count <= openAllLimit || confirm(urls.count) else { return }
+        // Her yeni sekme etkin sekmenin hemen ardına girer; sondan başlayınca sıra korunur.
+        for url in urls.reversed() { browser.newTab(url: url, select: false) }
+    }
+
+    static func askOpenAll(_ count: Int) -> Bool {
+        let a = NSAlert()
+        a.messageText = "\(count) sekme açılsın mı?"
+        a.informativeText = "Bu kadar sayfayı birden açmak tarayıcıyı bir süre yavaşlatabilir."
+        a.addButton(withTitle: "Aç")
+        a.addButton(withTitle: "Vazgeç")
+        return a.runModal() == .alertFirstButtonReturn
+    }
+
     /// Dolu klasör silinmeden önce sorar.
     static func delete(_ b: Bookmark, in store: BookmarkStore) {
         if b.isFolder, b.linkCount > 0 {

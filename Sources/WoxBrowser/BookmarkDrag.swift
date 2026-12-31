@@ -189,6 +189,8 @@ struct BookmarkItemMenu: View {
             Button("Yeni Sekmede Aç") { browser.newTab(url: url) }
             Divider()
         } else {
+            Button("Tümünü Yeni Sekmelerde Aç (\(item.links.count))") { BookmarkEditor.openAll(item, in: browser) }.disabled(item.links.isEmpty)
+            Divider()
             FolderColorMenu(folder: item, store: store)
         }
         Button(item.isFolder ? "Yeniden Adlandır…" : "Düzenle…") { BookmarkEditor.edit(item, in: store) }

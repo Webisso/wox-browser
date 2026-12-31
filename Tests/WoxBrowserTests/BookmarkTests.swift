@@ -88,6 +88,21 @@ import Testing
         #expect(b.start.favorites.items.map(\.title) == ["Fav"])
     }
 
+    /// Klasör alt klasörleriyle, sırası bozulmadan arka planda açılır; çok sekme önce sorulur.
+    @Test func openAll() {
+        func page(_ i: Int) -> URL { URL(string: "about:blank#\(i)")! }
+        let b = Browser(), first = b.active.id
+        let f = Bookmark.folder("K", [.link("0", page(0)), .folder("İç", [.link("1", page(1))]), .folder("Boş"), .link("2", page(2))])
+        #expect(f.links == [page(0), page(1), page(2)] && Bookmark.folder("Boş").links.isEmpty)
+        BookmarkEditor.openAll(f, in: b) { _ in Issue.record("az sekme sorulmaz"); return false }
+        #expect(b.tabs.dropFirst().map(\.url) == f.links && b.active.id == first)
+        let many = Bookmark.folder("Çok", (0...BookmarkEditor.openAllLimit).map { .link("", page($0)) })
+        BookmarkEditor.openAll(many, in: b) { n in #expect(n == BookmarkEditor.openAllLimit + 1); return false }
+        #expect(b.tabs.count == 4)
+        BookmarkEditor.openAll(many, in: b) { _ in true }
+        #expect(b.tabs.count == 4 + many.links.count)
+    }
+
     @Test func overflow() {
         let items = (0..<20).map { Bookmark.link("Yer işareti \($0)", u) }
         let one = BookmarkBar.width(of: items[0]) + BookmarkBar.spacing
