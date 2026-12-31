@@ -62,6 +62,7 @@ struct ContentView: View {
                 DownloadNotices(browser: browser)
             }
         }
+        .overlay(alignment: .topLeading) { PermissionPromptView(browser: browser) }
         .overlay { PasswordMenu(browser: browser) }
         .overlay(alignment: .bottomTrailing) {
             if let result = browser.toolResult { ToolResultView(browser: browser, result: result) }

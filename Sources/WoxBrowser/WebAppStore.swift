@@ -147,7 +147,8 @@ final class WebAppStore {
             "NSHighResolutionCapable": true, "NSAppTransportSecurity": ["NSAllowsArbitraryLoadsInWebContent": true],
             WebAppInfo.plistKey: try JSONEncoder().encode(info),
         ]
-        for key in ["CFBundleShortVersionString", "CFBundleVersion", "LSMinimumSystemVersion", "NSCameraUsageDescription", "NSMicrophoneUsageDescription"] {
+        for key in ["CFBundleShortVersionString", "CFBundleVersion", "LSMinimumSystemVersion", "NSCameraUsageDescription", "NSMicrophoneUsageDescription",
+                    "NSLocationUsageDescription", "NSLocationWhenInUseUsageDescription"] {
             plist[key] = template.object(forInfoDictionaryKey: key)
         }
         try await Self.write(program: program, plist: try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0), icon: icon, to: url)

@@ -25,6 +25,8 @@ final class Browser {
     /// Profilin SSH sunucuları.
     let ssh: SSHStore
     let appLinks: AppLinks
+    /// Sitelere verilen izinler (konum, bildirim, kamera, mikrofon); geçici pencerede yalnızca bellekte.
+    let permissions: SitePermissions
     /// Yüklü siteler; yüklenmiş bir sitenin kendi penceresinde yok.
     let webApps: WebAppStore?
     /// Bu pencere yüklenmiş bir siteye aitse o site.
@@ -87,7 +89,7 @@ final class Browser {
     init(sessionFile: JSONFile<Session>? = nil, bookmarks: BookmarkStore = BookmarkStore(),
          favicons: FaviconStore = FaviconStore(), settings: AppSettings = AppSettings(), isTemporary: Bool = false,
          history: HistoryStore = HistoryStore(), downloads: DownloadStore? = nil,
-         zooms: ZoomStore = ZoomStore(), start: StartStore = StartStore(), chats: ChatStore? = nil, images: ImageStore? = nil, closed: ClosedTabs = ClosedTabs(), passwords: PasswordStore? = nil, ssh: SSHStore = SSHStore(), appLinks: AppLinks = AppLinks(), webApps: WebAppStore? = nil, webApp: WebAppInfo? = nil,
+         zooms: ZoomStore = ZoomStore(), start: StartStore = StartStore(), chats: ChatStore? = nil, images: ImageStore? = nil, closed: ClosedTabs = ClosedTabs(), passwords: PasswordStore? = nil, ssh: SSHStore = SSHStore(), appLinks: AppLinks = AppLinks(), permissions: SitePermissions = SitePermissions(), webApps: WebAppStore? = nil, webApp: WebAppInfo? = nil,
          configuration: WKWebViewConfiguration = WebEngine.makeConfiguration(store: .nonPersistent()), adopting tab: Tab? = nil) {
         self.bookmarks = bookmarks
         self.favicons = favicons
@@ -97,6 +99,7 @@ final class Browser {
         self.downloads = downloads ?? DownloadStore(settings: settings)
         self.ssh = ssh
         self.appLinks = appLinks
+        self.permissions = permissions
         self.webApps = webApps
         self.webApp = webApp
         self.passwords = isTemporary ? nil : passwords
@@ -130,7 +133,7 @@ final class Browser {
     func sibling(sessionFile: JSONFile<Session>?, adopting tab: Tab? = nil) -> Browser {
         Browser(sessionFile: sessionFile, bookmarks: bookmarks, favicons: favicons, settings: settings, isTemporary: isTemporary,
                 history: history, downloads: downloads, zooms: zooms, start: start, chats: chats, images: images, closed: closed,
-                passwords: passwords, ssh: ssh, appLinks: appLinks, webApps: webApps, configuration: configuration, adopting: tab)
+                passwords: passwords, ssh: ssh, appLinks: appLinks, permissions: permissions, webApps: webApps, configuration: configuration, adopting: tab)
     }
 
     /// Ortak yer işaretlerinin hataları öndeki pencerede görünür.
@@ -527,7 +530,7 @@ final class Browser {
 
     private func installPageScripts() {
         PageWatch.setScripts(on: configuration.userContentController,
-                             extra: [DarkPages.userScript(settings.values), CopyUnlock.userScript(settings.values), Passkeys.userScript, StyleIf.userScript,
+                             extra: [DarkPages.userScript(settings.values), CopyUnlock.userScript(settings.values), Passkeys.userScript, StyleIf.userScript, SiteAPIs.userScript,
                                      passwords == nil ? nil : PasswordForms.userScript, webApp == nil ? nil : WebAppInfo.standaloneScript].compactMap(\.self)
                                  + (webApps == nil ? [] : InstallPrompt.scripts))
     }

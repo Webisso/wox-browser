@@ -52,6 +52,11 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
         if !isMirror { tab?.assist.received(body, in: frame, of: webView) }
     }
 
+    /// Sayfanın konum ve bildirim istekleri (`SiteAPIs`).
+    func siteMessage(_ body: [String: Any], in frame: WKFrameInfo, of webView: WKWebView) async -> Any? {
+        isMirror ? nil : await tab?.access.message(body, from: frame, of: webView)
+    }
+
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if !isMirror { tab?.navigationFailed(error) }
     }
@@ -172,6 +177,8 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
                  defaultText: String?, initiatedByFrame frame: WKFrameInfo) async -> String? {
+        // `Notification.permission`: pencere açılmaz, durum döner.
+        if prompt == SiteAPIs.stateQuestion { return isMirror ? "denied" : tab?.access.notificationState(in: frame, of: webView) }
         let a = alert(prompt, frame)
         a.addButton(withTitle: "Vazgeç")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
@@ -193,6 +200,20 @@ final class TabDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
             response = await panel.begin()
         }
         return response == .OK ? panel.urls : nil
+    }
+
+    // MARK: Kamera ve mikrofon
+
+    /// WebKit'in her seferinde sorduğu kendi penceresi yerine bizim sorumuz çıkar; karar site başına hatırlanır.
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
+                 type: WKMediaCaptureType) async -> WKPermissionDecision {
+        guard !isMirror, let tab else { return .deny }
+        let kinds: [SitePermission] = switch type {
+        case .camera: [.camera]
+        case .microphone: [.microphone]
+        default: [.camera, .microphone]
+        }
+        return await tab.access.decide(kinds, for: SiteOrigin(origin)) == .allow ? .grant : .deny
     }
 
     private func alert(_ message: String, _ frame: WKFrameInfo) -> NSAlert {

@@ -18,6 +18,7 @@ enum PageWatch {
         controller.add(Handler(), contentWorld: world, name: "wox")
         PasswordForms.install(on: controller)
         InstallPrompt.install(on: controller)
+        SiteAPIs.install(on: controller)
         setScripts(on: controller, extra: [])
     }
 

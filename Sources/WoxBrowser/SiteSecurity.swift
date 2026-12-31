@@ -173,6 +173,10 @@ struct SiteInfo: View {
                 }
             }
             .padding(20)
+            if tab.failure == nil, let origin = SiteOrigin(tab.url), origin.canRemember {
+                Divider()
+                SitePermissionRows(browser: browser, site: origin.key).padding(.horizontal, 20).padding(.vertical, 14)
+            }
             if !chain.isEmpty { certificate }
             if let host = tab.url?.host(), !SiteSecurity.isLocal(host) {
                 Divider()

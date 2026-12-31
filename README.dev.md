@@ -76,7 +76,7 @@ Sürüm ve `main` derlemesi kendi Mac'imizde çalışır; gizli hiçbir şey Git
 - Anahtar Zinciri'nde `Developer ID Application: Webisso LLC (7G26V976NQ)` sertifikası ve özel anahtarı
 - Onay servisi girişi: `xcrun notarytool store-credentials wox-notary --team-id 7G26V976NQ`
 
-Sıkı çalışma modunun (hardened runtime) izinleri `Support/WoxBrowser.entitlements` dosyasındadır. Ekip değişirse `Updater.requirement` de değişmeli, eski sürümler yeni imzayı kabul etmez. Paket kimliği `local.woxbrowser` değişmemeli: güncelleme ve site oturumları ona bağlı.
+Sıkı çalışma modunun (hardened runtime) izinleri `Support/WoxBrowser.entitlements` dosyasındadır; sitelerin kullandığı kamera, mikrofon ve konum oradaki izinle ve `Info.plist`'teki açıklamasıyla çalışır. Ekip değişirse `Updater.requirement` de değişmeli, eski sürümler yeni imzayı kabul etmez. Paket kimliği `local.woxbrowser` değişmemeli: güncelleme ve site oturumları ona bağlı.
 
 ## Güncelleme nasıl çalışır?
 
@@ -105,6 +105,10 @@ Bir adım tutmazsa eski sürüme dokunulmaz. 1.4.0 ve öncesi imzanın sahibine 
 | `SSHStore.swift`, `SSHViews.swift` | Profil başına `ssh.json`; araç çubuğu listesi, `wox://ssh`, terminal sekmesi |
 | `DefaultBrowser.swift` | Varsayılan tarayıcı olma; bağlantılar `ProfileManager.openFromOutside` ile açılır |
 | `AppLinks.swift` | Sitelerin Mac uygulamalarını açması (`slack://` gibi): soru, site başına izin |
+| `SitePermissions.swift` | Sitelere verilen izinler (konum, bildirim, kamera, mikrofon): site başına kararlar, `site-izinleri.json` |
+| `SiteAccess.swift`, `PermissionViews.swift` | Sekmenin izin sorusu ve sayfanın konum/bildirim istekleri; soru kartı, site bilgisindeki satırlar, Ayarlar › Site İzinleri |
+| `SiteAPIs.swift` | Sayfalara eklenen konum ve bildirim desteği: WebKit Mac uygulamalarında ikisini de çalıştırmaz |
+| `SystemLocation.swift`, `SiteNotifier.swift` | macOS'in konum servisi ve bildirim merkezi |
 | `WebApp.swift` | Uygulama olarak yüklenen site: manifest okuma, `beforeinstallprompt`, `display-mode` |
 | `WebAppStore.swift` | Site uygulamalarını (`~/Applications`) oluşturma, imzalama, güncelleme, kaldırma; simge, düğme ve ayarlar |
 | `WebAppMode.swift` | Programın girişi; yüklenmiş bir sitenin `.app`'i olarak açılınca tarayıcı yerine tek siteli pencere |

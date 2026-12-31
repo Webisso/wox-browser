@@ -2,6 +2,21 @@
 
 Bu dosyadaki her bölüm, o sürümün GitHub sayfasında ve uygulamadaki güncelleme penceresinde gösterilir.
 
+## 1.8.0
+
+### Yeni
+- Siteler konumunu isteyebilir: haritalar ve "yakınımdakiler" artık çalışır. Site isteyince adres çubuğunun altında sorulur; İzin Ver ya da Engelle dediğin o site için hatırlanır
+- Site bildirimleri: izin verdiğin siteler macOS bildirimi gönderir, bildirime tıklayınca sekmesi öne gelir. Bildirim izni olan siteler uyutulmaz
+- Kamera ve mikrofon da aynı soruyla açılır; kararın site başına hatırlanır, her seferinde sorulmaz
+- Verdiğin izinleri adres çubuğundaki kilit simgesinden ya da Ayarlar › Site İzinleri'nden gör, değiştir, geri al
+- Yüklediğin site uygulamaları da konum isteyebilir ve bildirim gönderebilir; izinleri penceredeki el simgesindedir
+
+### Bilmen gerekenler
+- İlk kullanımda macOS da WoxBrowser için konum ve bildirim iznini bir kez sorar
+- Bildirimler site açıkken gelir; kapattığın sitenin bildirimi (push) gelmez
+- Geçici pencerede verdiğin izinler pencere kapanınca unutulur
+- Şifresiz (http) sitelere bu izinler verilmez
+
 ## 1.7.2
 
 ### Yeni

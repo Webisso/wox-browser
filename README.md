@@ -32,6 +32,7 @@
 - **Sana göre yeni sekme:** Rengini, kartlarını ve favorilerini kendin seç.
 - **Siteyi uygulama yap:** Adres çubuğundaki yükle düğmesiyle site kendi penceresi ve Dock simgesiyle açılır. Ayarlar › Uygulamalar'dan kaldırılır.
 - **Uygulamaya geçiş:** Bir site Mac'indeki uygulamayı açmak isterse sorar, istersen o site için hatırlar.
+- **Site izinleri:** Konum, bildirim, kamera ve mikrofon isteyen site önce sorar; kararın o site için hatırlanır. Kilit simgesinden ya da Ayarlar › Site İzinleri'nden değiştirirsin.
 - **Öneriler:** Adres çubuğu yazarken geçmişinden, yer işaretlerinden ve arama motorundan önerir.
 - **Varsayılan tarayıcı:** Ayarlar › Genel'den seç, başka uygulamalarda tıkladığın bağlantılar burada açılsın.
 - **Dosyalar:** Dosyayı sekme şeridine bırak, sekmede açılsın.

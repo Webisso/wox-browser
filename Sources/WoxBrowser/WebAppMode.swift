@@ -52,6 +52,7 @@ final class WebAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Browser(settings: settings, downloads: DownloadStore(settings: settings),
                 zooms: ZoomStore(file: folder.map { JSONFile(url: $0.appending(path: "yakinlastirma.json")) }),
                 appLinks: AppLinks(file: folder.map { JSONFile(url: $0.appending(path: "uygulama-izinleri.json")) }),
+                permissions: SitePermissions(file: folder.map { JSONFile(url: $0.appending(path: "site-izinleri.json")) }),
                 webApp: info, configuration: configuration, adopting: Tab(url: info.start, title: info.name))
     }
 
@@ -136,6 +137,7 @@ struct WebAppView: View {
                     IconButton("chevron.right", "İleri", enabled: tab.canGoForward) { tab.goForward() }
                     Spacer()
                     if tab.isLoading { ProgressView().controlSize(.small).padding(.trailing, 6) }
+                    SitePermissionButton(browser: browser)
                     IconButton("arrow.clockwise", "Yenile") { tab.reload() }
                     IconButton("safari", "WoxBrowser'da aç", enabled: tab.url != nil) { if let url = tab.url { info.openInBrowser(url) } }
                 }
@@ -157,6 +159,7 @@ struct WebAppView: View {
                     DownloadNotices(browser: browser)
                 }
             }
+            .overlay(alignment: .topLeading) { PermissionPromptView(browser: browser) }
         }
         .ignoresSafeArea(edges: .top)
         .alert(browser.message ?? "", isPresented: Binding(get: { browser.message != nil }, set: { if !$0 { browser.message = nil } })) { Button("Tamam") {} }

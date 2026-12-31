@@ -56,6 +56,8 @@ final class Tab: Identifiable {
 
     @ObservationIgnored weak var browser: Browser?
     let assist = PasswordAssist()
+    /// Sitenin izin istekleri: soru, konum, bildirimler.
+    let access = SiteAccess()
     /// SSH sekmesinin bağlantısı; sekme başka pencereye taşınsa da sürer.
     private(set) var terminal: SSHSession?
     @ObservationIgnored private var observers: [NSKeyValueObservation] = []
@@ -69,6 +71,7 @@ final class Tab: Identifiable {
         self.url = url
         self.title = title
         assist.tab = self
+        access.tab = self
     }
 
     var isSleeping: Bool { webView == nil && url != nil && internalPage == nil && previewFile == nil }
@@ -360,6 +363,7 @@ final class Tab: Identifiable {
     func discardWebView() {
         observers = []
         assist.reset()
+        access.reset()
         mirrors.forEach(drop)      // `devices` kalır; uyanınca aynı boyutlar geri gelir
         if let webView { Inspector.close(for: webView) }
         webView?.stopLoading()
@@ -405,6 +409,7 @@ final class Tab: Identifiable {
     private func isBusy(_ webView: WKWebView) async -> Bool {
         if webView.cameraCaptureState != .none || webView.microphoneCaptureState != .none { return true }
         if webView.fullscreenState != .notInFullscreen { return true }
+        if access.isWatching || access.canNotify { return true }
         if Inspector.isVisible(for: webView) { return true }
         if Self.isPlayingAudio(webView) { return true }
         if await webView.requestMediaPlaybackState() == .playing { return true }
@@ -489,6 +494,7 @@ final class Tab: Identifiable {
     func pageReplaced() {
         isInstallable = false
         assist.closeMenu()
+        access.reset()
         editedFrames.removeAll { $0.webView === webView }
         applyZoom()
         updateSecurity()

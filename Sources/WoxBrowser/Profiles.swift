@@ -63,6 +63,8 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     let passwordLock: PasswordLock
     /// Sormadan uygulama açabilen siteler.
     let appLinks: AppLinks
+    /// Sitelere verilen izinler; bütün profillerde ortaktır.
+    let sitePermissions: SitePermissions
     /// Uygulama olarak yüklenmiş siteler.
     let webApps: WebAppStore
 
@@ -87,6 +89,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         speed = SpeedTest(file: JSONFile(url: root.appending(path: "hiz-testi.json")))
         widgets = WidgetData(file: root.appending(path: "widgetlar.json"))
         appLinks = AppLinks(file: JSONFile(url: root.appending(path: "uygulama-izinleri.json")))
+        sitePermissions = SitePermissions(file: JSONFile(url: root.appending(path: "site-izinleri.json")))
         webApps = WebAppStore(root: root)
         passwordLock = PasswordLock(key: passwordKey ?? ChipKey(file: root.appending(path: "sifre-anahtari")))
         file = JSONFile(url: root.appending(path: "profiller.json"))
@@ -172,6 +175,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             passwords: PasswordStore(file: dir.appending(path: "sifreler.json"), lock: passwordLock),
             ssh: SSHStore(file: dir.appending(path: "ssh.json"), lock: passwordLock),
             appLinks: appLinks,
+            permissions: sitePermissions,
             webApps: webApps,
             configuration: configuration
         )

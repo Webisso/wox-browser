@@ -16,6 +16,8 @@
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSCameraUsageDescription</key><string>Bir site kamerayı kullanmak istediğinde gerekir.</string>
 	<key>NSMicrophoneUsageDescription</key><string>Bir site mikrofonu kullanmak istediğinde gerekir.</string>
+	<key>NSLocationUsageDescription</key><string>Bir site konumunu öğrenmek istediğinde ve sen izin verdiğinde gerekir.</string>
+	<key>NSLocationWhenInUseUsageDescription</key><string>Bir site konumunu öğrenmek istediğinde ve sen izin verdiğinde gerekir.</string>
 	<key>CFBundleURLTypes</key>
 	<array><dict>
 		<key>CFBundleURLName</key><string>Web sitesi</string>
