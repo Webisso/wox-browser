@@ -2,6 +2,11 @@
 
 Bu dosyadaki her bölüm, o sürümün GitHub sayfasında ve uygulamadaki güncelleme penceresinde gösterilir.
 
+## 1.7.2
+
+### Yeni
+- Yer işareti klasörüne sağ tıklayınca "Tümünü Yeni Sekmelerde Aç": klasördeki bütün adresler, alt klasörlerdekilerle birlikte, sırasıyla arka planda açılır. 15'ten fazla adres varsa önce sorar
+
 ## 1.7.1
 
 ### Düzeltildi
