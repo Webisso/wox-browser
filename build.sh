@@ -28,6 +28,7 @@ if [[ "${1:-}" == test ]]; then
     echo "$out"
     return 1
   }
+  WOX_ALONE=1 swift test --scratch-path .build-test --skip-build --filter droppingOpensNew 2>&1 | check
   for t in editorDialog addPageDialog draggingOutOpensWindow; do dialog "$t"; done
   exit
 fi

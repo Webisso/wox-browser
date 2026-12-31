@@ -33,6 +33,7 @@ final class WebAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         settings.values.sleepEnabled = false
         NSApp.appearance = settings.appearance
         TypingAid.apply(settings.values.correctsTyping)
+        Task { await RouteWatch.follow(RouteWatch.routes()) { await RouteWatch.renew { [self.browser].compactMap(\.self) } } }
         Task {
             let store = WKWebsiteDataStore.default()
             await Self.importCookies(folder.appending(path: "cerezler"), to: store)

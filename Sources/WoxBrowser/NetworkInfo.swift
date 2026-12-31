@@ -69,7 +69,7 @@ nonisolated struct LocalNetwork: Equatable, Sendable {
     }
 
     /// Dışarı giden bir bağlantının kullanacağı arayüz. Paket gönderilmez.
-    private static func routeInterface() -> String? {
+    static func routeInterface() -> String? {
         let s = socket(AF_INET, SOCK_DGRAM, 0)
         guard s >= 0 else { return nil }
         defer { close(s) }

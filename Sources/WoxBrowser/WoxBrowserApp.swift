@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let urls = waiting ?? []
         waiting = nil
         manager.openFromOutside(urls)
+        Task { await RouteWatch.follow(RouteWatch.routes()) { await RouteWatch.renew { self.manager.openBrowsers.map(\.browser) } } }
         Task { await manager.removeLeftoverStores() }
         Task { await manager.webApps.updateOutdated() }
         Task { await manager.askForUpdateAtLaunch() }
