@@ -1,6 +1,6 @@
 cask "wox-browser" do
-  version "1.7.2"
-  sha256 "9f4c122de73beba71d5395334b0fa1afc14a42c404a09508bf42f6d285d1d00b"
+  version "1.8.0"
+  sha256 "58cba144e727d27699f4ce031f76d9700018438a4470b53c3c0667c9bae9d698"
 
   url "https://github.com/Webisso/wox-browser/releases/download/v#{version}/WoxBrowser.dmg"
   name "WoxBrowser"
