@@ -2,6 +2,20 @@
 
 Bu dosyadaki her bölüm, o sürümün GitHub sayfasında ve uygulamadaki güncelleme penceresinde gösterilir.
 
+## 1.8.0
+
+### Yeni
+- Veritabanı yönetimi: sağ üstteki silindir simgesinden MySQL ve MariaDB sunucularını kaydet, tek tıkla bağlan. Her bağlantı kendi sekmesinde açılır; kayıtlı bir SSH sunucun üzerinden tünelle de bağlanabilirsin
+- Tabloları gez: veri sayfa sayfa gelir, başlığa tıklayınca sıralanır. "Süz" ile koşul ekle ya da kendi SQL koşulunu yaz
+- Verileri düzenle: hücreye çift tıkla, satır ekle ya da sil. Değişiklikler önce işaretlenir, "Uygula" deyince hepsi birlikte yazılır; biri tutmazsa hiçbiri uygulanmaz
+- SQL sorgusu yaz: renklendirme, tablo ve sütun adı tamamlama, ⌘↩ ile çalıştır. Sorgularını kaydet, sonra soldan tek tıkla aç
+- Dışa ve içe aktar: tablo, süzülmüş satırlar ya da sorgu sonucu CSV, JSON veya SQL olarak; veritabanının tamamı tek SQL dosyası olarak. CSV, JSON ve SQL dosyaları içe alınır
+- Sütunlar, indeksler, ilişkiler ve tablonun `CREATE` cümlesi ayrı bölümlerde görünür
+
+### Bilmen gerekenler
+- Şimdilik yalnızca MySQL ve MariaDB. Tablo tasarlama ekranı yok; `CREATE` ve `ALTER` sorgu sekmesinden yazılır
+- Veritabanı şifreleri site şifrelerin gibi şifreli durur ve yedeğe girer; istersen kaydetmez, bağlanırken yazarsın
+
 ## 1.7.2
 
 ### Yeni
