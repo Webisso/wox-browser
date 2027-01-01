@@ -369,23 +369,23 @@ struct TerminalPage: View {
 
     @ViewBuilder private func overlay(_ session: SSHSession) -> some View {
         if let q = session.question {
-            QuestionCard(question: q, server: session.server) { session.answer($0) }.id(q.id)
+            SSHQuestionCard(question: q, server: session.server) { session.answer($0) }.id(q.id)
         } else {
             switch session.state {
             case .idle:
-                Card {
+                OverlayCard {
                     ServerIcon(size: 48, isLive: false)
                     Text(session.server.displayName).font(.system(size: 17, weight: .semibold))
                     Text(session.server.address).font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary)
                     Button("Bağlan") { session.start() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                 }
             case .connecting:
-                VStack { Spacer(); Bar { ProgressView().controlSize(.small); Text("\(session.server.displayName) sunucusuna bağlanılıyor…"); Button("Vazgeç") { session.end() } } }
+                VStack { Spacer(); OverlayBar { ProgressView().controlSize(.small); Text("\(session.server.displayName) sunucusuna bağlanılıyor…"); Button("Vazgeç") { session.end() } } }
             case .connected: EmptyView()
             case .ended(let message):
                 VStack {
                     Spacer()
-                    Bar {
+                    OverlayBar {
                         Image(systemName: message == nil ? "bolt.slash" : "exclamationmark.triangle.fill").foregroundStyle(message == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
                         Text(message ?? "Bağlantı kapandı.").fixedSize(horizontal: false, vertical: true)
                         if browser.ssh.item(serverID) != nil {
@@ -399,7 +399,7 @@ struct TerminalPage: View {
     }
 }
 
-private struct Bar<Content: View>: View {
+struct OverlayBar<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         HStack(spacing: 12) { content }
@@ -412,7 +412,7 @@ private struct Bar<Content: View>: View {
     }
 }
 
-private struct Card<Content: View>: View {
+struct OverlayCard<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         VStack(spacing: 14) { content }
@@ -424,7 +424,7 @@ private struct Card<Content: View>: View {
 }
 
 /// Sunucunun kimliğini onaylatır, şifre ya da doğrulama kodu ister.
-private struct QuestionCard: View {
+struct SSHQuestionCard: View {
     let question: SSHSession.Question
     let server: SSHServer
     let answer: (String?) -> Void
@@ -432,7 +432,7 @@ private struct QuestionCard: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        Card {
+        OverlayCard {
             if case .newHost(let print) = question.kind {
                 Image(systemName: "checkmark.shield").font(.system(size: 30)).foregroundStyle(.tint)
                 Text("Bu sunucuya ilk kez bağlanıyorsun").font(.system(size: 16, weight: .semibold))

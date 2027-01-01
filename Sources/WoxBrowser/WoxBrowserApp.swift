@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !manager.isBackupBusy else { NSSound.beep(); return .terminateCancel }
-        return ProfileManager.confirmDisconnecting(manager.liveTerminals) && ProfileManager.confirmStopping(manager.runningDownloads) ? .terminateNow : .terminateCancel
+        return ProfileManager.confirmDisconnecting(manager.liveTerminals) && ProfileManager.confirmDiscarding(manager.unsavedDatabases) && ProfileManager.confirmStopping(manager.runningDownloads) ? .terminateNow : .terminateCancel
     }
 
     func applicationWillTerminate(_ notification: Notification) { manager.saveSessions() }

@@ -26,6 +26,7 @@ cd wox-browser
 | `./build.sh` | `dist/WoxBrowser.app` üretir |
 | `./build.sh run` | Derler ve açar |
 | `./build.sh test` | Bütün testler |
+| `WOX_MYSQL=3306 ./build.sh test` | Veritabanı testlerini de gerçek bir MySQL sunucusunda çalıştırır (kullanıcıları ve örnek veriyi `Tests/sql-test.sql` kurar) |
 | `./build.sh dmg` | Apple silicon ve Intel için `dist/WoxBrowser.dmg` |
 | `./build.sh release` | Aynısını Developer ID ile imzalar ve Apple'a onaylatır |
 
@@ -103,6 +104,12 @@ Bir adım tutmazsa eski sürüme dokunulmaz. 1.4.0 ve öncesi imzanın sahibine 
 | `TerminalScreen.swift`, `TerminalView.swift` | Terminal: xterm dizilerini işleyen ekran; çizim, klavye, fare, seçim |
 | `PseudoTerminal.swift`, `SSHSession.swift` | Sanal terminalde `/usr/bin/ssh`; soruların ve şifrenin `SSH_ASKPASS` ile iletilmesi |
 | `SSHStore.swift`, `SSHViews.swift` | Profil başına `ssh.json`; araç çubuğu listesi, `wox://ssh`, terminal sekmesi |
+| `MySQLProtocol.swift`, `MySQLConnection.swift` | MySQL/MariaDB istemcisi: el sıkışma, TLS, kimlik doğrulama (native, caching_sha2, sha256), sorgu, çoklu sonuç, durdurma |
+| `SQLText.swift` | Ad ve değer tırnaklama, süzme koşulları, cümle ayırıcı, CSV okuyucu, düzenlemelerin SQL karşılığı |
+| `SQLStore.swift`, `SQLSession.swift` | Profil başına `sql.json` (sunucular, kayıtlı sorgular); bağlantı, SSH tüneli, veritabanı ve tablo listesi, açık bölmeler |
+| `SQLPanes.swift`, `SQLTransfer.swift` | Tablo bölmesi (sayfa, sıra, süzme, bekleyen değişiklikler) ve sorgu bölmesi; CSV, JSON, SQL dışa ve içe aktarma |
+| `SQLGrid.swift`, `SQLEditor.swift` | Veri tablosu (`NSTableView`, yerinde düzenleme) ve SQL düzenleyicisi (renklendirme, tamamlama) |
+| `SQLViews.swift`, `SQLWorkspace.swift` | Araç çubuğu listesi, `wox://sql`, sunucu düzenleme; bağlantı sekmesi: kenar çubuğu, bölmeler, pencereler |
 | `DefaultBrowser.swift` | Varsayılan tarayıcı olma; bağlantılar `ProfileManager.openFromOutside` ile açılır |
 | `AppLinks.swift` | Sitelerin Mac uygulamalarını açması (`slack://` gibi): soru, site başına izin |
 | `WebApp.swift` | Uygulama olarak yüklenen site: manifest okuma, `beforeinstallprompt`, `display-mode` |

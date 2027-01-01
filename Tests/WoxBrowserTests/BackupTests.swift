@@ -30,6 +30,9 @@ import WebKit
         b.passwords?.never = ["sorma.com"]
         let server = SSHServer(name: "Sunucu", host: "10.0.0.1", user: "root")
         try await b.ssh.save(server, secret: .set("ssh-şifresi"))
+        let database = SQLServer(name: "Veritabanı", host: "10.0.0.2", user: "kök", tunnel: server.id)
+        try await b.sql.save(database, secret: .set("sql-şifresi"))
+        try b.sql.save(SQLQuery(server: database.id, name: "Son siparişler", database: "dukkan", text: "SELECT * FROM siparisler"))
         let chat = m.folder(p.id).appending(path: "sohbetler/bir.json")
         try FileManager.default.createDirectory(at: chat.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("{}".utf8).write(to: chat)
@@ -55,7 +58,7 @@ import WebKit
 
         // Dosyada hiçbir şey açık durmaz.
         let raw = try Data(contentsOf: file)
-        for text in ["gizli-şifre", "ssh-şifresi", "sk-ant-", "example.com"] { #expect(raw.range(of: Data(text.utf8)) == nil) }
+        for text in ["gizli-şifre", "ssh-şifresi", "sql-şifresi", "siparisler", "sk-ant-", "example.com"] { #expect(raw.range(of: Data(text.utf8)) == nil) }
 
         let b = manager("b", key: key)
         try await checkMoved(b, key, p, entries)
@@ -79,6 +82,9 @@ import WebKit
         let store = try #require(r.passwords), saved = try #require(store.items.first)
         #expect(try await store.password(of: saved) == "gizli-şifre" && store.never == ["sorma.com"])
         #expect(try await r.ssh.secret(of: #require(r.ssh.items.first)) == "ssh-şifresi")
+        let database = try #require(r.sql.items.first)
+        #expect(try await r.sql.secret(of: database) == "sql-şifresi" && database.tunnel == r.ssh.items.first?.id)
+        #expect(r.sql.queries(of: database.id).map(\.text) == ["SELECT * FROM siparisler"])
         let cookies = await b.siteStore(q.id).httpCookieStore.allCookies()
         #expect(Set(cookies.map(\.name)) == ["oturum", "gecici"] && cookies.first { $0.name == "oturum" }?.isHTTPOnly == true)
         #expect(try FileManager.default.contentsOfDirectory(atPath: b.root.path).allSatisfy { !$0.hasPrefix("geri-yukleme") })

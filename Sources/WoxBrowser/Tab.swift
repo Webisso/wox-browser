@@ -58,6 +58,8 @@ final class Tab: Identifiable {
     let assist = PasswordAssist()
     /// SSH sekmesinin bağlantısı; sekme başka pencereye taşınsa da sürer.
     private(set) var terminal: SSHSession?
+    /// Veritabanı sekmesinin bağlantısı, açık tabloları ve sorguları.
+    private(set) var database: SQLSession?
     @ObservationIgnored private var observers: [NSKeyValueObservation] = []
     @ObservationIgnored private var delegate: TabDelegate?
 
@@ -90,6 +92,10 @@ final class Tab: Identifiable {
         if let old = terminal, InternalPage.sshID(url) != old.server.id {
             old.end()
             terminal = nil
+        }
+        if let old = database, InternalPage.sqlID(url) != old.server.id {
+            old.end()
+            database = nil
         }
         if let page = InternalPage(url) {
             discardWebView()
@@ -132,6 +138,23 @@ final class Tab: Identifiable {
         terminal = new
         rename(server.displayName)
         return new
+    }
+
+    /// Adresteki sunucunun çalışma alanı; sunucu silinmişse nil. Kendiliğinden bağlanmaz.
+    @discardableResult
+    func openDatabase() -> SQLSession? {
+        if let database { return database }
+        guard let browser, let server = InternalPage.sqlID(url).flatMap(browser.sql.item) else { return nil }
+        let new = SQLSession(server: server, store: browser.sql, ssh: browser.ssh)
+        database = new
+        rename(server.displayName)
+        return new
+    }
+
+    /// Sekme kapanırken bağlantıyı bırakır.
+    func endSessions() {
+        terminal?.end()
+        database?.end()
     }
 
     /// Uykudaki sekmeyi adresinden yeniden yükler.
@@ -197,6 +220,7 @@ final class Tab: Identifiable {
 
     func reload() {
         if let terminal { return terminal.restart() }
+        if let database { return database.isLive ? database.refresh() : database.restart() }
         if let failed = failure?.url {
             load(failed)
         } else if let url, url.isFileURL, LocalFile.kind(url) != .web {

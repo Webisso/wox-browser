@@ -43,6 +43,14 @@
 - Her profilin sunucuları ayrıdır.
 - Terminali tam ekran sekmede ya da sayfanın yanındaki panelde aç; varsayılanı Ayarlar › Geliştirici'den seç.
 
+**Veritabanlarını yönet** (sağ üstteki silindir simgesi)
+- MySQL ve MariaDB sunucularını kaydet, tek tıkla bağlan; her bağlantı kendi sekmesinde açılır. Doğrudan ya da kayıtlı bir SSH sunucun üzerinden (tünel) bağlanır.
+- Solda veritabanları ve tablolar; tabloya tıkla, verisi sayfa sayfa gelsin. Başlığa tıklayarak sırala, "Süz" ile koşul ekle ya da kendi SQL koşulunu yaz.
+- Hücreye çift tıklayıp düzenle, satır ekle ya da sil. Değişiklikler önce işaretlenir; "Uygula" deyince hepsi tek işlemde yazılır, biri tutmazsa hiçbiri uygulanmaz. Uygulamadan önce çalışacak SQL'i görebilirsin.
+- Sorgu sekmesinde SQL yaz: renklendirme, tablo ve sütun adı tamamlama (Esc), ⌘↩ ile çalıştır, ⌘. ile durdur. Sorgularını sunucuya kaydet, sonra soldan tek tıkla aç.
+- Dışa aktar: tablo, süzülmüş ya da seçili satırlar ve sorgu sonucu CSV, JSON ya da SQL olarak; veritabanının tamamı SQL dökümü olarak. İçe aktar: CSV ve JSON (sütun eşleştirmeli) ya da SQL dosyası.
+- Sütunlar, indeksler, ilişkiler ve tablonun `CREATE` cümlesi ayrı bölümlerde.
+
 **Claude ile sohbet** (sağ üstteki yıldızlar)
 - Sayfanın yanında açılan panelde ya da ayrı sekmede sohbet et, modelini seç.
 - Kendi Claude API anahtarını kullanırsın: Ayarlar › Claude. İstersen her profile ayrı anahtar ver.
@@ -130,6 +138,9 @@ Geçmişin, yer işaretlerin ve ayarların Mac'inde kalır; hesap açman gerekme
 
 **SSH bağlantısını ne kuruyor?**
 Mac'inin kendi `ssh` programı; `~/.ssh` ayarların ve bilinen sunucuların geçerlidir. Sunucu şifresi ya da anahtar parolası site şifrelerin gibi şifreli durur, istersen hiç kaydetmez, bağlanırken yazarsın. Anahtar dosyan kopyalanmaz, yalnızca yolu saklanır. Sunucu adresi, kullanıcı adı ve başlangıç komutu dosyada okunabilir durur; komuta şifre yazma. PuTTY (.ppk) anahtarını önce OpenSSH biçimine çevirmen gerekir.
+
+**Veritabanına ne bağlanıyor?**
+WoxBrowser'ın kendisi; ek bir program ya da sürücü kurmazsın. Sunucu destekliyorsa bağlantı şifrelenir (TLS), istersen zorunlu tutarsın. SSH tüneli seçersen Mac'inin kendi `ssh` programı kullanılır. Veritabanı şifresi site şifrelerin gibi şifreli durur; istersen kaydetmez, bağlanırken yazarsın. Sunucu adresi, kullanıcı adı ve kayıtlı sorguların dosyada okunabilir durur; sorguya şifre yazma. Şimdilik yalnızca MySQL ve MariaDB.
 
 **Şifrelerim nerede duruyor?**
 Yalnızca bu Mac'te, şifreli bir dosyada. Dosyayı açan anahtar Mac'inin güvenlik çipindedir ve oradan çıkarılamaz; dosya kopyalansa da başka bir bilgisayarda açılmaz. Bu yüzden Mac'in bozulursa ya da değiştirirsen kayıtlı şifreler geri getirilemez, önemli olanları başka bir yerde de tut. Site adları ve kullanıcı adları dosyada okunabilir durur. İlk kullanımda Touch ID ya da Mac parolan sorulur, Mac kilitlenince yeniden sorulur. Güvensiz (http) sitelerde ve geçici pencerede şifre ne kaydedilir ne doldurulur.

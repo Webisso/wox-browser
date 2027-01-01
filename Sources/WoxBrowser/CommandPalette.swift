@@ -209,6 +209,7 @@ enum PaletteItems {
             command("İndirilenler", "arrow.down.circle", "⌥⌘L") { b.show(.downloads) },
             command("Şifreler", "key") { b.show(.passwords) },
             command("SSH Sunucuları", "terminal") { b.show(.ssh) },
+            command("Veritabanları (MySQL, SQL sorgusu)", "cylinder.split.1x2") { b.show(.sql) },
             command("Alan Adı Sorgula (alt alan adları, DNS, WHOIS, yönlendirme)", "network") { b.lookUpActiveSite() },
             command("Boş Alan Adı Bul (domain ara)", "globe") { b.show(.domains) },
             command("Claude ile Sohbet (paneli aç/kapat)", "sparkles", "⌥⌘A") { b.showsChat.toggle() },
@@ -225,6 +226,9 @@ enum PaletteItems {
         ]
         list += b.ssh.items.map { s in
             PaletteItem(id: "ssh-\(s.id)", title: "Bağlan: \(s.displayName)", subtitle: s.address, icon: .symbol("terminal")) { b.connect(to: s) }
+        }
+        list += b.sql.items.map { s in
+            PaletteItem(id: "sql-\(s.id)", title: "Veritabanı: \(s.displayName)", subtitle: s.address, icon: .symbol("cylinder.split.1x2")) { b.connect(to: s) }
         }
         return list
     }

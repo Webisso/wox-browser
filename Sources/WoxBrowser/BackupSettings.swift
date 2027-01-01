@@ -185,7 +185,7 @@ private struct BackupImport: View {
     private func start() async {
         guard let file, let index else { return }
         if !overwritten.isEmpty {
-            guard ProfileManager.confirmDisconnecting(manager.liveTerminals), ProfileManager.confirmStopping(manager.runningDownloads) else { return }
+            guard ProfileManager.confirmDisconnecting(manager.liveTerminals), ProfileManager.confirmDiscarding(manager.unsavedDatabases), ProfileManager.confirmStopping(manager.runningDownloads) else { return }
         }
         do {
             let warnings = try await manager.importBackup(file, password: password, index: index, items: selection, targets: targets)

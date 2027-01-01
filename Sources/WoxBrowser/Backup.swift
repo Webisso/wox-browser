@@ -5,7 +5,7 @@ import WebKit
 /// Yedekte ayrı ayrı seçilebilen bölümler.
 enum BackupKind: String, Codable, CaseIterable, Identifiable {
     case settings = "ayarlar", look = "gorunum", tabs = "sekmeler", bookmarks = "yer-isaretleri", start = "yeni-sekme", history = "gecmis",
-         passwords = "sifreler", siteData = "site-verisi", ssh = "ssh", chats = "sohbetler", images = "gorseller", claude = "claude", wiro = "wiro"
+         passwords = "sifreler", siteData = "site-verisi", ssh = "ssh", sql = "sql", chats = "sohbetler", images = "gorseller", claude = "claude", wiro = "wiro"
     var id: Self { self }
 
     var name: String {
@@ -19,6 +19,7 @@ enum BackupKind: String, Codable, CaseIterable, Identifiable {
         case .passwords: "Kayıtlı şifreler"
         case .siteData: "Site oturumları (çerezler ve yerel veriler)"
         case .ssh: "SSH sunucuları ve şifreleri"
+        case .sql: "Veritabanı sunucuları, şifreleri ve kayıtlı sorgular"
         case .chats: "Claude sohbetleri"
         case .images: "Üretilen görseller"
         case .claude: "Claude API anahtarı"
@@ -37,6 +38,7 @@ enum BackupKind: String, Codable, CaseIterable, Identifiable {
         case .passwords: "key"
         case .siteData: "globe"
         case .ssh: "terminal"
+        case .sql: "cylinder.split.1x2"
         case .chats: "sparkles"
         case .images: "photo"
         case .claude, .wiro: "key.horizontal"
@@ -44,7 +46,7 @@ enum BackupKind: String, Codable, CaseIterable, Identifiable {
     }
 
     /// Dışa aktarırken Touch ID sorulur.
-    var isSecret: Bool { [.passwords, .siteData, .ssh, .claude, .wiro].contains(self) }
+    var isSecret: Bool { [.passwords, .siteData, .ssh, .sql, .claude, .wiro].contains(self) }
 
     /// Profil klasöründeki karşılıkları; geri yüklerken eskileri bunlarla değişir.
     var files: [String] {
@@ -58,6 +60,7 @@ enum BackupKind: String, Codable, CaseIterable, Identifiable {
         case .passwords: ["sifreler.json"]
         case .siteData: ["yakinlastirma.json"]
         case .ssh: ["ssh.json"]
+        case .sql: ["sql.json"]
         case .chats: ["sohbetler"]
         case .images: ["gorseller"]
         }
@@ -189,6 +192,7 @@ extension ProfileManager {
             add(p.id, .passwords, count(PasswordStore(file: dir.appending(path: "sifreler.json"), lock: passwordLock).items.count, "şifre"))
             add(p.id, .siteData, count(await siteStore(p.id).httpCookieStore.allCookies().count, "çerez") ?? (has(.siteData) ? "" : nil))
             add(p.id, .ssh, count(SSHStore(file: dir.appending(path: "ssh.json"), lock: passwordLock).items.count, "sunucu"))
+            add(p.id, .sql, count(SQLStore(file: dir.appending(path: "sql.json"), lock: passwordLock).items.count, "sunucu"))
             add(p.id, .chats, count(names("sohbetler").count { $0.hasSuffix(".json") }, "sohbet"))
             add(p.id, .images, count(names("gorseller").count { $0.contains("-sonuc") }, "görsel"))
             await claude.load(for: p.id)
@@ -208,7 +212,7 @@ extension ProfileManager {
         if items.contains(where: \.kind.isSecret) {
             // Açık kalmış kilit yetmez: bütün şifreler tek seferde dışarı çıkıyor.
             do { try await passwordLock.confirm(reason: "kayıtlı şifrelerini ve anahtarlarını yedeklemek") } catch PasswordProblem.noChip
-                where !items.contains(where: { [.passwords, .ssh].contains($0.kind) }) {}
+                where !items.contains(where: { [.passwords, .ssh, .sql].contains($0.kind) }) {}
         }
         let temporary = FileManager.default.temporaryDirectory.appending(path: "wox-yedek-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -250,6 +254,10 @@ extension ProfileManager {
                 let (backup, bad) = try SSHStore(file: dir.appending(path: "ssh.json"), lock: passwordLock).backup()
                 unreadable += bad
                 add("sunucular", try JSONEncoder().encode(backup))
+            case .sql:
+                let (backup, bad) = try SQLStore(file: dir.appending(path: "sql.json"), lock: passwordLock).backup()
+                unreadable += bad
+                add("veritabanlari", try JSONEncoder().encode(backup))
             case .siteData:
                 let store = siteStore(id)
                 add("cerezler", try CookieBackup.write(await store.httpCookieStore.allCookies()))
@@ -337,6 +345,9 @@ extension ProfileManager {
             }
             if let b = try read(SSHBackup.self, path(.ssh) + "/sunucular") {
                 try SSHStore(file: staged(.ssh, "ssh.json"), lock: passwordLock).restore(b)
+            }
+            if let b = try read(SQLBackup.self, path(.sql) + "/veritabanlari") {
+                try SQLStore(file: staged(.sql, "sql.json"), lock: passwordLock).restore(b)
             }
             if let data = kept[path(.siteData) + "/cerezler"] { cookies[p.id] = try CookieBackup.read(data) }
         }

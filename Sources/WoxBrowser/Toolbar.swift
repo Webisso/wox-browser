@@ -78,6 +78,8 @@ struct Toolbar: View {
 
             SSHButton()
 
+            SQLButton()
+
             IconButton("sparkles", browser.showsChat ? "Claude panelini kapat" : "Claude ile sohbet et", selected: browser.showsChat) { browser.showsChat.toggle() }
 
             IconButton("photo", browser.showsImages ? "Görsel panelini kapat" : "Yapay zekâ ile görsel üret ve düzenle", selected: browser.showsImages) { browser.showsImages.toggle() }

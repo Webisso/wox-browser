@@ -264,7 +264,7 @@ struct GroupEditor: View {
                     action("Gruba Yeni Sekme Ekle", "plus") { browser.newTab(in: id) }
                     action("Grubu Dağıt (sekmeler kalır)", "rectangle.dashed") { browser.ungroup(id) }
                     action("Grubu ve \(browser.tabs(in: id).count) Sekmeyi Kapat", "xmark") {
-                        if ProfileManager.confirmDisconnecting(browser.tabs(in: id).count { $0.terminal?.state == .connected }) { browser.closeGroup(id) }
+                        if ProfileManager.confirmDisconnecting(browser.tabs(in: id).count { $0.terminal?.state == .connected }), ProfileManager.confirmDiscarding(browser.tabs(in: id).count { $0.database?.hasUnsaved == true }) { browser.closeGroup(id) }
                     }
                 }
             }

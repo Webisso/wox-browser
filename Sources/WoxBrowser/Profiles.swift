@@ -149,7 +149,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
         if let b = browsers[id] { return b }
         if temporary.contains(where: { $0.id == id }) {
             let b = Browser(settings: settings, isTemporary: true,     // depo yalnızca bellekte
-                            chats: ChatStore(account: claude, settings: settings), images: ImageStore(account: wiro, settings: settings), ssh: SSHStore(lock: passwordLock))
+                            chats: ChatStore(account: claude, settings: settings), images: ImageStore(account: wiro, settings: settings), ssh: SSHStore(lock: passwordLock), sql: SQLStore(lock: passwordLock))
             blocker.attach(b.configuration.userContentController)
             browsers[id] = b
             return b
@@ -171,6 +171,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
             images: ImageStore(folder: dir.appending(path: "gorseller"), account: wiro, profile: id, settings: settings),
             passwords: PasswordStore(file: dir.appending(path: "sifreler.json"), lock: passwordLock),
             ssh: SSHStore(file: dir.appending(path: "ssh.json"), lock: passwordLock),
+            sql: SQLStore(file: dir.appending(path: "sql.json"), lock: passwordLock),
             appLinks: appLinks,
             webApps: webApps,
             configuration: configuration
@@ -556,7 +557,7 @@ final class ProfileManager: NSObject, NSWindowDelegate {
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard let id = id(of: sender), let browser = browsers[id] else { return true }
-        guard Self.confirmDisconnecting(browser.liveTerminals) else { return false }
+        guard Self.confirmDisconnecting(browser.liveTerminals), Self.confirmDiscarding(browser.unsavedDatabases) else { return false }
         guard windowIDs(of: owner(id)).count == 1 else { return true }
         return Self.confirmStopping(browser.downloads.running.count)
     }
@@ -584,6 +585,19 @@ final class ProfileManager: NSObject, NSWindowDelegate {
     }
 
     var liveTerminals: Int { browsers.values.reduce(0) { $0 + $1.liveTerminals } }
+
+    /// Veritabanı sekmesinde uygulanmamış değişiklik ya da kaydedilmemiş sorgu varsa sorar.
+    static func confirmDiscarding(_ count: Int) -> Bool {
+        guard count > 0 else { return true }
+        let a = NSAlert()
+        a.messageText = count == 1 ? "Veritabanı sekmesinde kaydedilmemiş iş var" : "\(count) veritabanı sekmesinde kaydedilmemiş iş var"
+        a.informativeText = "Kapatırsan uygulanmamış tablo değişiklikleri ve kaydedilmemiş sorgular kaybolur."
+        a.addButton(withTitle: "Açık Kalsın")
+        a.addButton(withTitle: "Kapat").hasDestructiveAction = true
+        return a.runModal() == .alertSecondButtonReturn
+    }
+
+    var unsavedDatabases: Int { browsers.values.reduce(0) { $0 + $1.unsavedDatabases } }
 
     var runningDownloads: Int { browsers.reduce(0) { sum, b in sum + (owner(b.key) == b.key ? b.value.downloads.running.count : 0) } }
 

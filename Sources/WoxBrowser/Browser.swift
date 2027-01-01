@@ -24,6 +24,8 @@ final class Browser {
     let passwords: PasswordStore?
     /// Profilin SSH sunucuları.
     let ssh: SSHStore
+    /// Profilin veritabanı sunucuları ve kayıtlı sorguları.
+    let sql: SQLStore
     let appLinks: AppLinks
     /// Yüklü siteler; yüklenmiş bir sitenin kendi penceresinde yok.
     let webApps: WebAppStore?
@@ -31,6 +33,8 @@ final class Browser {
     let webApp: WebAppInfo?
     /// Sunucular sayfasında düzenlenen kayıt.
     var editingServer: SSHServer?
+    /// Veritabanları sayfasında düzenlenen kayıt.
+    var editingDatabase: SQLServer?
     /// Kapanınca hiçbir şey saklamayan pencere.
     let isTemporary: Bool
     /// Yeni sekme sayfasının görünümü ve favori kartları.
@@ -87,7 +91,7 @@ final class Browser {
     init(sessionFile: JSONFile<Session>? = nil, bookmarks: BookmarkStore = BookmarkStore(),
          favicons: FaviconStore = FaviconStore(), settings: AppSettings = AppSettings(), isTemporary: Bool = false,
          history: HistoryStore = HistoryStore(), downloads: DownloadStore? = nil,
-         zooms: ZoomStore = ZoomStore(), start: StartStore = StartStore(), chats: ChatStore? = nil, images: ImageStore? = nil, closed: ClosedTabs = ClosedTabs(), passwords: PasswordStore? = nil, ssh: SSHStore = SSHStore(), appLinks: AppLinks = AppLinks(), webApps: WebAppStore? = nil, webApp: WebAppInfo? = nil,
+         zooms: ZoomStore = ZoomStore(), start: StartStore = StartStore(), chats: ChatStore? = nil, images: ImageStore? = nil, closed: ClosedTabs = ClosedTabs(), passwords: PasswordStore? = nil, ssh: SSHStore = SSHStore(), sql: SQLStore = SQLStore(), appLinks: AppLinks = AppLinks(), webApps: WebAppStore? = nil, webApp: WebAppInfo? = nil,
          configuration: WKWebViewConfiguration = WebEngine.makeConfiguration(store: .nonPersistent()), adopting tab: Tab? = nil) {
         self.bookmarks = bookmarks
         self.favicons = favicons
@@ -96,6 +100,7 @@ final class Browser {
         self.history = history
         self.downloads = downloads ?? DownloadStore(settings: settings)
         self.ssh = ssh
+        self.sql = sql
         self.appLinks = appLinks
         self.webApps = webApps
         self.webApp = webApp
@@ -130,7 +135,7 @@ final class Browser {
     func sibling(sessionFile: JSONFile<Session>?, adopting tab: Tab? = nil) -> Browser {
         Browser(sessionFile: sessionFile, bookmarks: bookmarks, favicons: favicons, settings: settings, isTemporary: isTemporary,
                 history: history, downloads: downloads, zooms: zooms, start: start, chats: chats, images: images, closed: closed,
-                passwords: passwords, ssh: ssh, appLinks: appLinks, webApps: webApps, configuration: configuration, adopting: tab)
+                passwords: passwords, ssh: ssh, sql: sql, appLinks: appLinks, webApps: webApps, configuration: configuration, adopting: tab)
     }
 
     /// Ortak yer işaretlerinin hataları öndeki pencerede görünür.
@@ -195,7 +200,7 @@ final class Browser {
 
     /// Geçmiş, indirilenler gibi sayfalar: açıksa o sekmeye geçer, boş sekmedeyse onu kullanır.
     func show(_ page: InternalPage) {
-        if let open = tabs.first(where: { $0.internalPage == page && InternalPage.sshID($0.url) == nil }) { return select(open) }
+        if let open = tabs.first(where: { $0.internalPage == page && InternalPage.sshID($0.url) == nil && InternalPage.sqlID($0.url) == nil }) { return select(open) }
         if active.url == nil, active.webView == nil { return active.load(page.url) }
         let tab = Tab()
         insert(tab, select: false, inGroup: false)
@@ -235,6 +240,23 @@ final class Browser {
         if tab.id != activeID { select(tab) }
     }
 
+    /// Veritabanı sunucusunun çalışma alanını açar ve bağlanır. Açığı varsa o sekmeye geçer; `another` yeni sekme açar.
+    func connect(to server: SQLServer, another: Bool = false) {
+        if !another, let open = tabs.first(where: { $0.database?.server.id == server.id }) {
+            select(open)
+            if open.database?.isLive == false { open.database?.start() }
+            return
+        }
+        let tab: Tab
+        if (active.url == nil && active.webView == nil) || (active.internalPage == .sql && active.database == nil) { tab = active } else {
+            tab = Tab()
+            insert(tab, select: false, inGroup: false)
+        }
+        tab.load(InternalPage.sqlURL(server.id))
+        tab.openDatabase()?.start()
+        if tab.id != activeID { select(tab) }
+    }
+
     private func showBeside(_ tab: Tab) {
         tab.browser = self
         sideTerminal = tab
@@ -266,10 +288,12 @@ final class Browser {
 
     /// Kullanıcı sekmeyi kapatmak istedi; açık SSH bağlantısı varsa önce sorar.
     func closeAsking(_ tab: Tab) {
-        if ProfileManager.confirmDisconnecting(tab.terminal?.state == .connected ? 1 : 0) { close(tab) }
+        if ProfileManager.confirmDisconnecting(tab.terminal?.state == .connected ? 1 : 0), ProfileManager.confirmDiscarding(tab.database?.hasUnsaved == true ? 1 : 0) { close(tab) }
     }
 
     var liveTerminals: Int { (tabs + [sideTerminal].compactMap(\.self)).count { $0.terminal?.state == .connected } }
+    /// Uygulanmamış tablo değişikliği ya da kaydedilmemiş sorgusu olan veritabanı sekmeleri.
+    var unsavedDatabases: Int { tabs.count { $0.database?.hasUnsaved == true } }
 
     /// Sohbeti sekmede açar; zaten açıksa o sekmeye geçer.
     func showChat(_ id: Conversation.ID) {
@@ -352,7 +376,7 @@ final class Browser {
         if remembers { remember([tab]) }
         if tabs.count == 1 { newTab() }
         remove(tab, at: index)
-        tab.terminal?.end()
+        tab.endSessions()
         tab.discardWebView()
     }
 
@@ -435,7 +459,7 @@ final class Browser {
             if isTemporary || !saving { images.close() }
         }
         sideTerminal?.terminal?.end()
-        for tab in tabs { tab.terminal?.end(); tab.discardWebView() }
+        for tab in tabs { tab.endSessions(); tab.discardWebView() }
     }
 
     /// Kapatılacak bir şey kalmadı mı? (Tek ve boş/başlangıç sekmesi.)
